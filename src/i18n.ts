@@ -479,6 +479,7 @@ const texts = {
   'set.auto_check_about': ['Yalnızca sürüm bilgisi istenir. Başka hiçbir veri gönderilmez.', 'Only asks for version information. No other data is sent.'],
   'set.about': ['Hakkında', 'About'],
   'set.about_text': ['Açık kaynak, MIT lisanslı. Reklam, abonelik ve telemetri yok.', 'Open source under the MIT licence. No ads, subscriptions or telemetry.'],
+  'set.maker': ['Yapımcı: Emirhan Kızıloğlu', 'Made by Emirhan Kızıloğlu'],
   'set.project': ['Proje sayfası', 'Project page'],
   'set.saved': ['Kaydedildi.', 'Saved.'],
 

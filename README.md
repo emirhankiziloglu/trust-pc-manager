@@ -73,6 +73,10 @@ Install: [download the latest release](https://github.com/emirhankiziloglu/trust
 
 Build: see the commands above. To release, raise the version in `package.json` and `Cargo.toml` and push a tag such as `v0.2.0`.
 
+## Yapımcı / Made by
+
+[Emirhan Kızıloğlu](https://github.com/emirhankiziloglu)
+
 ## Lisans / Licence
 
 [MIT](LICENSE). Third-party parts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

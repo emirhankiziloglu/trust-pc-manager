@@ -34,7 +34,8 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
     "license": "MIT",
     "licenseFile": "../LICENSE",
-    "copyright": "TRust PC Manager contributors",
+    "publisher": "Emirhan Kızıloğlu",
+    "copyright": "© 2026 Emirhan Kızıloğlu",
     "shortDescription": "Open source Windows maintenance",
     "windows": {
       "nsis": {

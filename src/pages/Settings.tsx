@@ -68,7 +68,7 @@ export function SettingsPage() {
         </Panel>
       </Section>
       <Section title={t('set.about')}>
-        <Panel><Row title="TRust PC Manager" about={t('set.about_text')} control={<Button size="small" variant="outlined" onClick={() => api.openPage('project').catch(fail)}>{t('set.project')}</Button>} /></Panel>
+        <Panel><Row title="TRust PC Manager" about={<>{t('set.maker')}<br />{t('set.about_text')}</>} control={<Button size="small" variant="outlined" onClick={() => api.openPage('project').catch(fail)}>{t('set.project')}</Button>} /></Panel>
       </Section>
     </Page>
   );
