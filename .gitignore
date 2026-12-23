@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+.cargo/config.toml
+graft/
+*.key
+*.key.pub
+.claude/
+kurulum/
+src-tauri/gen/schemas/

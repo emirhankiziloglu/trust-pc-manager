@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TRust PC Manager">
+  <!-- One wiping stroke goes round the stain and draws the P. -->
+  <defs>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="112" y1="24" x2="330" y2="488"><stop offset="0" stop-color="#2F8BFA"/><stop offset="1" stop-color="#0F5BD0"/></linearGradient>
+  </defs>
+  <path d="M112 443V213A144 144 0 1 1 256 357" fill="none" stroke="url(#b)" stroke-width="90" stroke-linecap="round"/>
+  <circle cx="256" cy="213" r="57" fill="#EB3530"/>
+</svg>

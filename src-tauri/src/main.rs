@@ -1,0 +1,107 @@
+#![windows_subsystem = "windows"]
+
+mod automation;
+mod commands;
+mod jobs;
+mod tray;
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use trust_core::apps::App;
+use trust_core::dev::Artifact;
+use trust_core::disk::Tree;
+use trust_core::dupes::Group;
+use trust_core::leftovers::Leftover;
+use trust_core::monitor::Monitor;
+use trust_core::settings::{self, Settings};
+use trust_core::{elevate, gaming, ops, schedule, util};
+use tauri::{Manager, RunEvent, WindowEvent};
+
+/// Results the UI refers to. Deleting works only on what is stored here, never on a path from the UI alone.
+#[derive(Default)]
+pub struct State {
+    pub settings: Mutex<Settings>,
+    pub monitor: Mutex<Option<Monitor>>,
+    pub tree: Mutex<Option<Tree>>,
+    pub groups: Mutex<Vec<Group>>,
+    pub artifacts: Mutex<Vec<Artifact>>,
+    pub leftovers: Mutex<Option<(App, Vec<Leftover>)>>,
+    pub jobs: jobs::Jobs,
+}
+
+pub fn exe() -> PathBuf {
+    std::env::current_exe().unwrap_or_default()
+}
+
+/// Undo what the app set up outside its own folder. Called by the uninstaller.
+fn cleanup() {
+    let _ = schedule::sync(&settings::Schedule { enabled: false, ..Default::default() }, &exe());
+    let _ = commands::set_autostart(false);
+    if gaming::active().is_some() {
+        let _ = gaming::deactivate();
+    }
+}
+
+/// The app was called Pakla Cleaner before. Its settings and undo history are taken over once; the old files stay.
+fn adopt_old_data() {
+    let new = util::data_dir();
+    let Some(base) = new.parent().filter(|_| !cfg!(debug_assertions) && !new.exists()) else { return };
+    let old = base.join("PaklaCleaner");
+    if old.join("history.json").exists() || old.join("settings.json").exists() {
+        let _ = std::fs::create_dir_all(&new);
+        for f in ["settings.json", "history.json"] {
+            let _ = std::fs::copy(old.join(f), new.join(f));
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("--elevated") => {
+            let ok = args.get(1).is_some_and(|b| elevate::helper_main(b).is_ok());
+            std::process::exit(if ok { 0 } else { 1 });
+        }
+        Some("--maintenance") => std::process::exit(if ops::scheduled_run().is_ok() { 0 } else { 1 }),
+        Some("--cleanup") => return cleanup(),
+        _ => {}
+    }
+    adopt_old_data();
+    let hidden = args.iter().any(|a| a == "--tray");
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(State { settings: Mutex::new(settings::load()), ..Default::default() })
+        .invoke_handler(commands::handler())
+        .setup(move |app| {
+            let s = app.state::<State>().settings.lock().unwrap().clone();
+            tray::sync(app.handle(), &s)?;
+            // A window that stays hidden without a tray icon could never be opened again.
+            if !(hidden && s.tray) {
+                tray::show(app.handle());
+            }
+            automation::start(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.state::<State>().settings.lock().unwrap().tray
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|_, event| {
+            // Nobody would end an automatic profile once we are gone.
+            if let RunEvent::Exit = event
+                && gaming::active().is_some_and(|s| s.automatic)
+            {
+                let _ = ops::set_profile(gaming::Profile::Balanced, &settings::load(), true);
+            }
+        });
+}

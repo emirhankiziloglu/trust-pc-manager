@@ -1,0 +1,418 @@
+# Cleaning rules, compiled into the app. The cleaner deletes nothing that is not matched here,
+# and safety.rs still has the last word. Several rules are adapted from bachxuantrann/pc-manager (MIT).
+# default = false: shown, but not ticked. Paths: %VAR% and * for one folder level.
+
+[[rule]]
+id = 'user-temp'
+group = 'system'
+name = { tr = 'Geçici dosyalar', en = 'Temporary files' }
+about = { tr = 'Programların kurulum ve güncelleme sırasında bırakıp unuttuğu dosyalar.', en = 'Files programs leave behind after installs and updates.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Temp']
+min_age_hours = 24
+remove_empty_dirs = true
+
+[[rule]]
+id = 'windows-temp'
+group = 'system'
+name = { tr = 'Windows geçici dosyaları', en = 'Windows temporary files' }
+about = { tr = 'C:\Windows\Temp içindeki eski dosyalar.', en = 'Old files in C:\Windows\Temp.' }
+risk = 'low'
+paths = ['%SystemRoot%\Temp']
+min_age_hours = 24
+remove_empty_dirs = true
+admin = true
+
+[[rule]]
+id = 'thumbnails'
+group = 'system'
+name = { tr = 'Küçük resim önbelleği', en = 'Thumbnail cache' }
+about = { tr = 'Klasörleri açtıkça Windows yeniden oluşturur.', en = 'Windows rebuilds it as you open folders.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Microsoft\Windows\Explorer']
+include = ['thumbcache_*.db', 'iconcache_*.db']
+recursive = false
+
+[[rule]]
+id = 'shader-cache'
+group = 'system'
+name = { tr = 'Ekran kartı gölgelendirici önbelleği', en = 'Graphics shader cache' }
+about = { tr = 'Oyunlar yeniden oluşturur. İlk açılışta kısa takılmalar olabilir.', en = 'Games rebuild it. The first launch may stutter briefly.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\D3DSCache', '%LOCALAPPDATA%\NVIDIA\DXCache', '%LOCALAPPDATA%\NVIDIA\GLCache', '%LOCALAPPDATA%\AMD\DxCache', '%LOCALAPPDATA%\AMD\DxcCache']
+min_age_hours = 24
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'crash-dumps'
+group = 'system'
+name = { tr = 'Uygulama çökme kayıtları', en = 'App crash dumps' }
+about = { tr = 'Yalnızca bir hatayı geliştiriciye bildireceksen gerekir.', en = 'Only needed if you want to report a crash to a developer.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\CrashDumps']
+include = ['*.dmp']
+min_age_hours = 24
+
+[[rule]]
+id = 'wer-user'
+group = 'system'
+name = { tr = 'Hata raporları', en = 'Error reports' }
+about = { tr = 'Gönderilmiş veya bekleyen Windows hata raporları.', en = 'Windows error reports, sent or waiting.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Microsoft\Windows\WER']
+min_age_hours = 24
+remove_empty_dirs = true
+
+[[rule]]
+id = 'wer-system'
+group = 'system'
+name = { tr = 'Sistem hata raporları', en = 'System error reports' }
+about = { tr = 'Servislerin ve tüm kullanıcıların hata raporları.', en = 'Error reports of services and all users.' }
+risk = 'low'
+paths = ['%ProgramData%\Microsoft\Windows\WER\ReportArchive', '%ProgramData%\Microsoft\Windows\WER\ReportQueue']
+min_age_hours = 24
+remove_empty_dirs = true
+admin = true
+
+[[rule]]
+id = 'windows-logs'
+group = 'system'
+name = { tr = 'Eski Windows günlükleri', en = 'Old Windows logs' }
+about = { tr = '7 günden eski günlük dosyaları.', en = 'Log files older than 7 days.' }
+risk = 'medium'
+paths = ['%SystemRoot%\Logs']
+include = ['*.log', '*.cab', '*.old']
+min_age_hours = 168
+admin = true
+default = false
+
+[[rule]]
+id = 'system-dumps'
+group = 'system'
+name = { tr = 'Mavi ekran kayıtları', en = 'Blue screen dumps' }
+about = { tr = 'Mavi ekran sorununu araştırıyorsanız silmeyin.', en = 'Keep these while investigating a blue screen.' }
+risk = 'medium'
+paths = ['%SystemRoot%\Minidump']
+include = ['*.dmp']
+min_age_hours = 168
+admin = true
+default = false
+
+[[rule]]
+id = 'memory-dump'
+group = 'system'
+name = { tr = 'Tam bellek dökümü', en = 'Full memory dump' }
+about = { tr = 'Mavi ekranda yazılan MEMORY.DMP. Birkaç GB olabilir.', en = 'MEMORY.DMP written by a blue screen. Can be several GB.' }
+risk = 'medium'
+paths = ['%SystemRoot%']
+include = ['MEMORY.DMP']
+recursive = false
+min_age_hours = 168
+admin = true
+default = false
+
+[[rule]]
+id = 'chrome'
+group = 'browser'
+name = { tr = 'Google Chrome önbelleği', en = 'Google Chrome cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Google\Chrome\User Data\*\Cache', '%LOCALAPPDATA%\Google\Chrome\User Data\*\Code Cache', '%LOCALAPPDATA%\Google\Chrome\User Data\*\GPUCache', '%LOCALAPPDATA%\Google\Chrome\User Data\*\Service Worker\CacheStorage', '%LOCALAPPDATA%\Google\Chrome\User Data\ShaderCache', '%LOCALAPPDATA%\Google\Chrome\User Data\GrShaderCache']
+remove_empty_dirs = true
+skip_if_running = ['chrome.exe']
+
+[[rule]]
+id = 'edge'
+group = 'browser'
+name = { tr = 'Microsoft Edge önbelleği', en = 'Microsoft Edge cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Cache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Code Cache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\GPUCache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Service Worker\CacheStorage', '%LOCALAPPDATA%\Microsoft\Edge\User Data\ShaderCache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\GrShaderCache']
+remove_empty_dirs = true
+skip_if_running = ['msedge.exe']
+
+[[rule]]
+id = 'brave'
+group = 'browser'
+name = { tr = 'Brave önbelleği', en = 'Brave cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Cache', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Code Cache', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\GPUCache', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Service Worker\CacheStorage', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\ShaderCache', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\GrShaderCache']
+remove_empty_dirs = true
+skip_if_running = ['brave.exe']
+
+[[rule]]
+id = 'vivaldi'
+group = 'browser'
+name = { tr = 'Vivaldi önbelleği', en = 'Vivaldi cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Vivaldi\User Data\*\Cache', '%LOCALAPPDATA%\Vivaldi\User Data\*\Code Cache', '%LOCALAPPDATA%\Vivaldi\User Data\*\GPUCache', '%LOCALAPPDATA%\Vivaldi\User Data\*\Service Worker\CacheStorage', '%LOCALAPPDATA%\Vivaldi\User Data\ShaderCache', '%LOCALAPPDATA%\Vivaldi\User Data\GrShaderCache']
+remove_empty_dirs = true
+skip_if_running = ['vivaldi.exe']
+
+[[rule]]
+id = 'yandex'
+group = 'browser'
+name = { tr = 'Yandex Browser önbelleği', en = 'Yandex Browser cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\*\Cache', '%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\*\Code Cache', '%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\*\GPUCache', '%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\*\Service Worker\CacheStorage', '%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\ShaderCache', '%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\GrShaderCache']
+remove_empty_dirs = true
+skip_if_running = ['browser.exe']
+
+[[rule]]
+id = 'opera'
+group = 'browser'
+name = { tr = 'Opera önbelleği', en = 'Opera cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Opera Software\Opera Stable\Cache', '%LOCALAPPDATA%\Opera Software\Opera Stable\*\Cache', '%APPDATA%\Opera Software\Opera Stable\Code Cache', '%APPDATA%\Opera Software\Opera Stable\GPUCache', '%APPDATA%\Opera Software\Opera Stable\Service Worker\CacheStorage', '%LOCALAPPDATA%\Opera Software\Opera GX Stable\Cache', '%LOCALAPPDATA%\Opera Software\Opera GX Stable\*\Cache', '%APPDATA%\Opera Software\Opera GX Stable\Code Cache', '%APPDATA%\Opera Software\Opera GX Stable\GPUCache', '%APPDATA%\Opera Software\Opera GX Stable\Service Worker\CacheStorage']
+remove_empty_dirs = true
+skip_if_running = ['opera.exe']
+
+[[rule]]
+id = 'firefox'
+group = 'browser'
+name = { tr = 'Firefox önbelleği', en = 'Firefox cache' }
+about = { tr = 'İndirilmiş resim ve betikler. Parola, geçmiş, çerez ve oturumlara dokunmaz.', en = 'Downloaded images and scripts. Passwords, history, cookies and sign-ins stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Mozilla\Firefox\Profiles\*\cache2', '%LOCALAPPDATA%\Mozilla\Firefox\Profiles\*\startupCache']
+remove_empty_dirs = true
+skip_if_running = ['firefox.exe']
+
+[[rule]]
+id = 'discord'
+group = 'apps'
+name = { tr = 'Discord önbelleği', en = 'Discord cache' }
+about = { tr = 'Uygulama yeniden oluşturur. Oturumunuz ve mesajlarınız kalır.', en = 'The app rebuilds it. Your sign-in and messages stay.' }
+risk = 'low'
+paths = ['%APPDATA%\discord\Cache', '%APPDATA%\discord\Code Cache', '%APPDATA%\discord\GPUCache']
+remove_empty_dirs = true
+skip_if_running = ['discord.exe']
+
+[[rule]]
+id = 'slack'
+group = 'apps'
+name = { tr = 'Slack önbelleği', en = 'Slack cache' }
+about = { tr = 'Uygulama yeniden oluşturur. Oturumunuz ve mesajlarınız kalır.', en = 'The app rebuilds it. Your sign-in and messages stay.' }
+risk = 'low'
+paths = ['%APPDATA%\Slack\Cache', '%APPDATA%\Slack\Code Cache', '%APPDATA%\Slack\GPUCache']
+remove_empty_dirs = true
+skip_if_running = ['slack.exe']
+
+[[rule]]
+id = 'teams'
+group = 'apps'
+name = { tr = 'Microsoft Teams önbelleği', en = 'Microsoft Teams cache' }
+about = { tr = 'Uygulama yeniden oluşturur. Oturumunuz ve mesajlarınız kalır.', en = 'The app rebuilds it. Your sign-in and messages stay.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\*\Cache', '%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\*\Code Cache']
+remove_empty_dirs = true
+skip_if_running = ['ms-teams.exe']
+
+[[rule]]
+id = 'steam-web'
+group = 'apps'
+name = { tr = 'Steam mağaza önbelleği', en = 'Steam store cache' }
+about = { tr = "Steam'in içindeki tarayıcının önbelleği. Oyunlara dokunmaz.", en = "Cache of Steam's built-in browser. Games are not touched." }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Steam\htmlcache\Cache', '%LOCALAPPDATA%\Steam\htmlcache\Code Cache', '%LOCALAPPDATA%\Steam\htmlcache\*\Cache', '%LOCALAPPDATA%\Steam\htmlcache\*\Code Cache']
+remove_empty_dirs = true
+skip_if_running = ['steam.exe']
+
+[[rule]]
+id = 'update-cache'
+group = 'update'
+name = { tr = 'İndirilmiş Windows güncellemeleri', en = 'Downloaded Windows updates' }
+about = { tr = 'Kurulmamış olanları Windows yeniden indirir. Güncelleme servisi temizlik süresince durdurulur.', en = 'Windows downloads pending ones again. The update service stops during cleaning.' }
+risk = 'medium'
+paths = ['%SystemRoot%\SoftwareDistribution\Download']
+min_age_hours = 24
+remove_empty_dirs = true
+admin = true
+service = 'wuauserv'
+default = false
+
+[[rule]]
+id = 'delivery-optimization'
+group = 'update'
+name = { tr = 'Teslim iyileştirme önbelleği', en = 'Delivery Optimization cache' }
+about = { tr = 'Ağdaki diğer bilgisayarlarla paylaşılan güncelleme parçaları.', en = 'Update parts kept to share with other PCs.' }
+risk = 'low'
+paths = ['%SystemRoot%\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache']
+remove_empty_dirs = true
+admin = true
+service = 'DoSvc'
+
+[[rule]]
+id = 'recycle-bin'
+group = 'recycle'
+name = { tr = 'Geri Dönüşüm Kutusu', en = 'Recycle Bin' }
+about = { tr = 'Boşaltıldıktan sonra dosyalar geri getirilemez.', en = 'Files cannot be brought back after emptying.' }
+risk = 'high'
+kind = 'recycle_bin'
+default = false
+
+[[rule]]
+id = 'npm'
+group = 'developer'
+name = { tr = 'npm', en = 'npm' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\npm-cache\_cacache', '%LOCALAPPDATA%\npm-cache\_logs']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'yarn'
+group = 'developer'
+name = { tr = 'Yarn', en = 'Yarn' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Yarn\Cache', '%LOCALAPPDATA%\Yarn\Berry\cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'pnpm'
+group = 'developer'
+name = { tr = 'pnpm üst verisi', en = 'pnpm metadata' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\pnpm-cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'pip'
+group = 'developer'
+name = { tr = 'pip', en = 'pip' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\pip\cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'uv'
+group = 'developer'
+name = { tr = 'uv', en = 'uv' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\uv\cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'cargo'
+group = 'developer'
+name = { tr = 'Cargo', en = 'Cargo' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%USERPROFILE%\.cargo\registry\cache', '%USERPROFILE%\.cargo\registry\src', '%USERPROFILE%\.cargo\git\checkouts']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'nuget-http'
+group = 'developer'
+name = { tr = 'NuGet HTTP', en = 'NuGet HTTP' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\NuGet\v3-cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'nuget'
+group = 'developer'
+name = { tr = 'NuGet paketleri', en = 'NuGet packages' }
+about = { tr = 'Projeler bir sonraki derlemede paketleri yeniden indirir.', en = 'Projects download their packages again on the next build.' }
+risk = 'medium'
+paths = ['%USERPROFILE%\.nuget\packages']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'gradle'
+group = 'developer'
+name = { tr = 'Gradle', en = 'Gradle' }
+about = { tr = 'Bir sonraki derleme uzun sürer.', en = 'The next build takes longer.' }
+risk = 'medium'
+paths = ['%USERPROFILE%\.gradle\caches', '%USERPROFILE%\.gradle\wrapper\dists']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'maven'
+group = 'developer'
+name = { tr = 'Maven', en = 'Maven' }
+about = { tr = 'Yerelde kurduğunuz (mvn install) paketler de silinir.', en = 'Also removes packages you installed locally (mvn install).' }
+risk = 'medium'
+paths = ['%USERPROFILE%\.m2\repository']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'go-build'
+group = 'developer'
+name = { tr = 'Go build', en = 'Go build' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\go-build']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'composer'
+group = 'developer'
+name = { tr = 'Composer', en = 'Composer' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\Composer\files', '%LOCALAPPDATA%\Composer\repo']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'node-gyp'
+group = 'developer'
+name = { tr = 'node-gyp', en = 'node-gyp' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\node-gyp\Cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'electron'
+group = 'developer'
+name = { tr = 'Electron', en = 'Electron' }
+about = { tr = 'Gerekirse yeniden indirilir.', en = 'Downloaded again when needed.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\electron\Cache', '%LOCALAPPDATA%\electron-builder\Cache']
+remove_empty_dirs = true
+default = false
+
+[[rule]]
+id = 'vscode'
+group = 'developer'
+name = { tr = 'VS Code', en = 'VS Code' }
+about = { tr = 'Ayarlar, eklentiler ve açık dosyalar kalır.', en = 'Settings, extensions and open files stay.' }
+risk = 'low'
+paths = ['%APPDATA%\Code\Cache', '%APPDATA%\Code\CachedData', '%APPDATA%\Code\CachedExtensionVSIXs', '%APPDATA%\Code\Code Cache', '%APPDATA%\Code\GPUCache']
+remove_empty_dirs = true
+skip_if_running = ['code.exe']
+default = false
+
+[[rule]]
+id = 'jetbrains'
+group = 'developer'
+name = { tr = 'JetBrains', en = 'JetBrains' }
+about = { tr = 'IDE projeleri yeniden indeksler.', en = 'The IDE indexes projects again.' }
+risk = 'low'
+paths = ['%LOCALAPPDATA%\JetBrains\*\caches', '%LOCALAPPDATA%\JetBrains\*\index']
+remove_empty_dirs = true
+skip_if_running = ['idea64.exe', 'pycharm64.exe', 'webstorm64.exe', 'rider64.exe', 'clion64.exe', 'phpstorm64.exe', 'goland64.exe', 'rustrover64.exe']
+default = false

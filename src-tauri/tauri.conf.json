@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TRust PC Manager",
+  "identifier": "com.trustpcmanager.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TRust PC Manager",
+        "width": 1120,
+        "height": 740,
+        "minWidth": 860,
+        "minHeight": 600,
+        "center": true,
+        "decorations": false,
+        "shadow": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "copyright": "TRust PC Manager contributors",
+    "shortDescription": "Open source Windows maintenance",
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["Turkish", "English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM3NjdEMzVGOTk3MzA2QjYKUldTMkJuT1pYOU5uTjBHMDd6Umx2YXBVOWpLcGRqZUJBVFZXVFF2SGw2NDlsNzBWUE56ekM1bUoK",
+      "endpoints": ["https://github.com/emirhankiziloglu/trust-pc-manager/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}
