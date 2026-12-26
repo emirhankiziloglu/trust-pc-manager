@@ -113,12 +113,13 @@ export function Working({ job, title, text, detail }: { job: string; title: stri
   );
 }
 
-export function Search({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function Search({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
   const { t } = useApp();
+  const text = label ?? t('search');
   return (
     <TextField
-      type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('search')} sx={{ width: 260 }}
-      slotProps={{ htmlInput: { 'aria-label': t('search') }, input: { sx: { borderRadius: 5 }, startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
+      type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={text} sx={{ width: 260 }}
+      slotProps={{ htmlInput: { 'aria-label': text }, input: { sx: { borderRadius: 5 }, startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
     />
   );
 }
@@ -271,6 +272,15 @@ export const TwoLines = ({ title, sub, mark }: { title: string; sub?: string; ma
       {mark}
     </Stack>
     {sub && <Typography variant="caption" color="textSecondary" component="div" noWrap title={sub}>{sub}</Typography>}
+  </Box>
+);
+
+/** Icon of a program, or its first letter while loading and when it has none. */
+export const AppIcon = ({ src, name, size = 32 }: { src?: string; name: string; size?: number }) => src ? (
+  <Box component="img" src={src} alt="" draggable={false} sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain', borderRadius: 1 }} />
+) : (
+  <Box aria-hidden sx={{ width: size, height: size, flexShrink: 0, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: 'tonal.main', color: 'tonal.text', fontWeight: 650, fontSize: size * 0.45 }}>
+    {(name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()}
   </Box>
 );
 

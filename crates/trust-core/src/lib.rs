@@ -13,6 +13,7 @@ pub mod dupes;
 pub mod elevate;
 pub mod error;
 pub mod gaming;
+pub mod icons;
 pub mod journal;
 pub mod leftovers;
 pub mod monitor;

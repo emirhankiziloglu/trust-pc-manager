@@ -120,6 +120,12 @@ pub fn list() -> Vec<App> {
     out
 }
 
+/// `DisplayIcon` as the installer wrote it.
+pub(crate) fn display_icon(id: &str) -> Option<String> {
+    let (hive, path) = branch(id).ok()?;
+    hive.key().open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY).ok()?.get_value("DisplayIcon").ok()
+}
+
 pub fn is_installed(id: &str) -> bool {
     if id.starts_with("store|") {
         return list().iter().any(|a| a.id == id);

@@ -12,6 +12,9 @@ export function bytes(n: number, lang: Lang): string {
   return `${n.toLocaleString(lang, { maximumFractionDigits: i < 2 || n >= 100 ? 0 : 1 })} ${units[i]}`;
 }
 
+/** For searching: "Istanbul", "ıstanbul" and "İSTANBUL" are the same, and so are "gorsel" and "Görsel". */
+export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ı', 'i');
+
 /** Takes 0 to 100. Turkish writes %60, English 60%. */
 export const percent = (n: number, lang: Lang, digits = 0) =>
   (n / 100).toLocaleString(lang, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits });

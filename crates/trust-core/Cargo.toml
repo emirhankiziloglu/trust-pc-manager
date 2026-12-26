@@ -16,11 +16,14 @@ rayon = "1"
 blake3 = "1"
 winreg = "0.56"
 sysinfo = "0.37"
+png = "0.18"
+base64 = "0.23"
 
 [dependencies.windows]
 version = "0.62"
 features = [
   "ApplicationModel",
+  "ApplicationModel_Core",
   "Foundation",
   "Foundation_Collections",
   "Management_Deployment",
@@ -29,6 +32,7 @@ features = [
   "Win32_Globalization",
   "Win32_Graphics_Dxgi",
   "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
   "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",

@@ -222,6 +222,14 @@ const texts = {
   'apps.left_skip': ['Bırak kalsın', 'Leave them'],
   'apps.left_done': ['{n} kalıntı temizlendi.', '{n} [leftover|leftovers] removed.'],
   'apps.store': ['Mağaza', 'Store'],
+  'apps.filter': ['Program türü', 'Program type'],
+  'apps.all': ['Tümü', 'All'],
+  'apps.desktop': ['Masaüstü', 'Desktop'],
+  'apps.search': ['Program veya yayıncı ara', 'Search program or publisher'],
+  'apps.total': ['Toplam {size}', '{size} in total'],
+  'apps.no_match': ['“{q}” için sonuç yok', 'No results for “{q}”'],
+  'apps.show_all': ['Tüm programları göster', 'Show all programs'],
+  'apps.uninstall_name': ['{name} programını kaldır', 'Uninstall {name}'],
   'apps.empty': ['Kurulu program bulunamadı', 'No installed programs found'],
 
   // updates

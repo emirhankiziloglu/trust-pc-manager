@@ -81,6 +81,7 @@ export const api = {
   endProcess: (pid: number, started: number) => invoke<void>('process_end', { pid, started }),
   volumes: () => invoke<Volume[]>('volumes'),
   programs: () => invoke<Program[]>('apps_list'),
+  programIcons: (ids: string[]) => invoke<Record<string, string>>('apps_icons', { ids }),
   uninstall: (id: string) => invoke<{ removed: boolean; leftovers: Leftover[] }>('app_uninstall', { id }),
   removeLeftovers: (paths: string[]) => invoke<CleanReport>('leftovers_remove', { paths }),
   analyze: (root: string) => invoke<DiskReport>('disk_analyze', { root }),

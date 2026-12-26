@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keys, translate } from './i18n';
-import { bytes, crumbs, errorText, percent, pickDuplicates, reasonText } from './util';
+import { bytes, crumbs, errorText, fold, percent, pickDuplicates, reasonText } from './util';
 import type { T } from './i18n';
 
 const t: T = (k, v) => translate('en', k, v);
@@ -23,6 +23,10 @@ describe('texts', () => {
 });
 
 describe('helpers', () => {
+  it('searches without caring about case or Turkish letters', () => {
+    for (const s of ['Istanbul', 'ıstanbul', 'İSTANBUL', 'istanbul']) expect(fold(s)).toBe('istanbul');
+    expect(fold('Görsel Şablon Çağ')).toBe('gorsel sablon cag');
+  });
   it('formats sizes', () => {
     expect(bytes(0, 'en')).toBe('0 B');
     expect(bytes(1536 * 1024 * 1024, 'tr')).toBe('1,5 GB');

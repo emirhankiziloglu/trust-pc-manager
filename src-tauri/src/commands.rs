@@ -1,5 +1,6 @@
 //! Thin layer between the UI and trust-core.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use trust_core::cleaner::{self, CleanReport, Rule, Scan};
@@ -18,7 +19,7 @@ use trust_core::services::{self, Service, StartType};
 use trust_core::settings::{self, Settings};
 use trust_core::startup::{self, StartupItem};
 use trust_core::winget::{self, Update};
-use trust_core::{Error, Result, apps, dev, disk, dupes, leftovers, ops, scan, schedule, util};
+use trust_core::{Error, Result, apps, dev, disk, dupes, icons, leftovers, ops, scan, schedule, util};
 use serde::Serialize;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager};
@@ -172,6 +173,12 @@ async fn volumes() -> Result<Vec<Volume>> {
 #[tauri::command]
 async fn apps_list() -> Result<Vec<apps::App>> {
     off_thread(|| Ok(apps::list())).await
+}
+
+/// Separate from the list, so the names never wait for the icons.
+#[tauri::command]
+async fn apps_icons(ids: Vec<String>) -> Result<HashMap<String, String>> {
+    off_thread(move || Ok(icons::for_apps(&ids))).await
 }
 
 #[derive(Serialize)]
@@ -428,7 +435,7 @@ async fn self_update_install(app: AppHandle) -> Result<()> {
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_set, services_list,
-        service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, app_uninstall,
+        service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, app_uninstall,
         leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
         open_page, tweaks_list, tweaks_apply, tweak_revert, profile_get, profile_set, repair_run, updates_list,
         update_app, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install

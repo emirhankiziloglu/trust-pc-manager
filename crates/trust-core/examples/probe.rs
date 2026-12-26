@@ -1,5 +1,5 @@
 //! Read-only look at this PC: `cargo run -p trust-core --example probe`. Changes nothing.
-use trust_core::{Ctx, apps, monitor, safety::Guard, scan, services, startup};
+use trust_core::{Ctx, apps, icons, monitor, safety::Guard, scan, services, startup};
 use std::time::Instant;
 
 fn main() {
@@ -29,4 +29,8 @@ fn main() {
     let t = Instant::now();
     let a = apps::list();
     println!("apps {} (store {}) in {:?}", a.len(), a.iter().filter(|a| a.store).count(), t.elapsed());
+    let t = Instant::now();
+    let i = icons::for_apps(&a.iter().map(|a| a.id.clone()).collect::<Vec<_>>());
+    println!("icons {} ({} KB) in {:?}", i.len(), i.values().map(String::len).sum::<usize>() >> 10, t.elapsed());
+    a.iter().filter(|a| !i.contains_key(&a.id)).for_each(|a| println!("  no icon: {} [{}]", a.name, a.id));
 }
