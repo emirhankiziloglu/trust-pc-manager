@@ -25,6 +25,27 @@ pub fn for_apps(ids: &[String]) -> HashMap<String, String> {
     wanted.par_iter().filter_map(|a| Some((a.id.clone(), data_uri(&of_app(a)?)?))).collect()
 }
 
+/// Icon per program name, for lists such as winget's that only know the name.
+pub fn for_names(names: &[String]) -> HashMap<String, String> {
+    let apps = apps::list();
+    names
+        .par_iter()
+        .filter_map(|n| {
+            let uri = apps.iter().filter(|a| same_name(n, &a.name)).find_map(|a| data_uri(&of_app(a)?))?;
+            Some((n.clone(), uri))
+        })
+        .collect()
+}
+
+/// winget cuts long names off with "…".
+fn same_name(listed: &str, installed: &str) -> bool {
+    let (listed, installed) = (listed.trim().to_lowercase(), installed.trim().to_lowercase());
+    match listed.strip_suffix('…') {
+        Some(start) => start.chars().count() >= 8 && installed.starts_with(start),
+        None => listed == installed,
+    }
+}
+
 struct Image {
     width: u32,
     height: u32,
@@ -254,6 +275,14 @@ mod tests {
         assert_eq!(icon_source(r"\\?\UNC\server\share\a.ico"), None);
         assert_eq!(icon_source("a.exe"), None);
         assert_eq!(icon_source(""), None);
+    }
+
+    #[test]
+    fn names_from_winget() {
+        assert!(same_name("Docker Desktop", "Docker desktop "));
+        assert!(!same_name("Git", "GitHub CLI"));
+        assert!(same_name("Microsoft Visual C++ v14 Redist…", "Microsoft Visual C++ v14 Redistributable (x64)"));
+        assert!(!same_name("…", "Git") && !same_name("Mic…", "Microsoft Edge"));
     }
 
     #[test]

@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Alert, Button, Typography } from '@mui/material';
+import { Alert, Button, Stack, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/CheckCircleRounded';
 import UpdateIcon from '@mui/icons-material/SystemUpdateAltRounded';
 import { api } from '../api';
 import type { Update } from '../api';
 import { useApp } from '../app-context';
-import { DataTable, Empty, Page, SelectionBar, TwoLines, Working } from '../ui';
+import { AppIcon, DataTable, Empty, Page, SelectionBar, TwoLines, Working } from '../ui';
 import { cancelled, errorText } from '../util';
 
 export function Updates() {
   const { t, fail } = useApp();
   const [list, setList] = useState<Update[]>();
+  const [icons, setIcons] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<{ name: string; i: number; n: number }>();
@@ -19,7 +20,10 @@ export function Updates() {
   const check = async () => {
     setChecking(true);
     try {
-      setList(await api.updates());
+      const found = await api.updates();
+      setList(found);
+      // The list does not wait for the icons; without them the letters stay.
+      api.iconsByName(found.map((u) => u.name)).then(setIcons, () => {});
       setSelected(new Set());
       setResult(undefined);
     } catch (e) { fail(e); } finally { setChecking(false); }
@@ -60,11 +64,16 @@ export function Updates() {
         : (
           <>
             <DataTable
-              label={t('nav.updates')} rows={list} id={(u) => u.id} selected={selected} onSelect={setSelected} sort={['name', 'asc']}
+              label={t('nav.updates')} rows={list} id={(u) => u.id} selected={selected} onSelect={setSelected} sort={['name', 'asc']} height={56}
               cols={[
-                { id: 'name', label: t('name'), width: 'minmax(0,1fr)', sort: (u) => u.name, render: (u) => <TwoLines title={u.name} sub={u.id} /> },
-                { id: 'cur', label: t('upd.current'), width: '160px', render: (u) => <Typography variant="body2" color="textSecondary" noWrap title={u.current}>{u.current}</Typography> },
-                { id: 'new', label: t('upd.available'), width: '160px', render: (u) => <Typography variant="subtitle2" noWrap title={u.available}>{u.available}</Typography> },
+                { id: 'name', label: t('name'), width: 'minmax(0,1fr)', sort: (u) => u.name, render: (u) => (
+                  <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5 }}>
+                    <AppIcon src={icons[u.name]} name={u.name} />
+                    <TwoLines title={u.name} sub={u.id} />
+                  </Stack>
+                ) },
+                { id: 'cur', label: t('upd.current'), width: 'minmax(90px,0.35fr)', render: (u) => <Typography variant="body2" color="textSecondary" noWrap title={u.current}>{u.current}</Typography> },
+                { id: 'new', label: t('upd.available'), width: 'minmax(90px,0.35fr)', render: (u) => <Typography variant="subtitle2" noWrap title={u.available}>{u.available}</Typography> },
               ]}
             />
             <SelectionBar text={selected.size ? t('upd.close') : t('selected', { n: 0 })}>

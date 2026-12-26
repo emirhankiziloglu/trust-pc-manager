@@ -181,6 +181,11 @@ async fn apps_icons(ids: Vec<String>) -> Result<HashMap<String, String>> {
     off_thread(move || Ok(icons::for_apps(&ids))).await
 }
 
+#[tauri::command]
+async fn apps_icons_by_name(names: Vec<String>) -> Result<HashMap<String, String>> {
+    off_thread(move || Ok(icons::for_names(&names))).await
+}
+
 #[derive(Serialize)]
 struct Uninstalled {
     removed: bool,
@@ -435,7 +440,8 @@ async fn self_update_install(app: AppHandle) -> Result<()> {
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_set, services_list,
-        service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, app_uninstall,
+        service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
+        app_uninstall,
         leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
         open_page, tweaks_list, tweaks_apply, tweak_revert, profile_get, profile_set, repair_run, updates_list,
         update_app, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install

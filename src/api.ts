@@ -82,6 +82,7 @@ export const api = {
   volumes: () => invoke<Volume[]>('volumes'),
   programs: () => invoke<Program[]>('apps_list'),
   programIcons: (ids: string[]) => invoke<Record<string, string>>('apps_icons', { ids }),
+  iconsByName: (names: string[]) => invoke<Record<string, string>>('apps_icons_by_name', { names }),
   uninstall: (id: string) => invoke<{ removed: boolean; leftovers: Leftover[] }>('app_uninstall', { id }),
   removeLeftovers: (paths: string[]) => invoke<CleanReport>('leftovers_remove', { paths }),
   analyze: (root: string) => invoke<DiskReport>('disk_analyze', { root }),
