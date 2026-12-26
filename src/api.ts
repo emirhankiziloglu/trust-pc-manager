@@ -72,6 +72,7 @@ export const api = {
   junkScan: (ids: string[]) => invoke<Scan>('junk_scan', { ids }),
   clean: (ids: string[], scannedAt: number) => invoke<CleanReport>('clean', { ids, scannedAt }),
   startup: () => invoke<StartupItem[]>('startup_list'),
+  startupIcons: () => invoke<Record<string, string>>('startup_icons'),
   setStartup: (id: string, enabled: boolean) => invoke<void>('startup_set', { id, enabled }),
   services: () => invoke<Service[]>('services_list'),
   setServiceStart: (name: string, start: StartType) => invoke<void>('service_start', { name, start }),

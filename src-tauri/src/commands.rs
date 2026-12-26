@@ -130,6 +130,10 @@ async fn startup_list() -> Result<Vec<StartupItem>> {
     off_thread(|| Ok(startup::list())).await
 }
 #[tauri::command]
+async fn startup_icons() -> Result<HashMap<String, String>> {
+    off_thread(|| Ok(icons::for_startup())).await
+}
+#[tauri::command]
 async fn startup_set(id: String, enabled: bool) -> Result<()> {
     off_thread(move || ops::set_startup(&id, enabled)).await
 }
@@ -439,7 +443,7 @@ async fn self_update_install(app: AppHandle) -> Result<()> {
 
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_set, services_list,
+        app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_icons, startup_set, services_list,
         service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
         app_uninstall,
         leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,

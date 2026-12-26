@@ -14,6 +14,7 @@ use winreg::enums::*;
 
 use crate::apps::{self, App};
 use crate::registry::Hive;
+use crate::startup::{self, Source, StartupItem};
 use crate::util::{expand_env, wide};
 
 /// Drawn at 32 px, so it stays sharp at 150 % display scaling.
@@ -35,6 +36,24 @@ pub fn for_names(names: &[String]) -> HashMap<String, String> {
             Some((n.clone(), uri))
         })
         .collect()
+}
+
+/// Icon per startup entry id.
+pub fn for_startup() -> HashMap<String, String> {
+    let apps = apps::list();
+    startup::list().par_iter().filter_map(|i| Some((i.id.clone(), data_uri(&of_startup(i, &apps)?)?))).collect()
+}
+
+fn of_startup(item: &StartupItem, apps: &[App]) -> Option<Image> {
+    use windows::Management::Deployment::PackageManager;
+    if item.source == Source::StoreApp {
+        let family = item.command.split_once('!')?.0;
+        let found = PackageManager::new().ok()?.FindPackagesByUserSecurityIdPackageFamilyName(&Default::default(), &family.into()).ok()?;
+        return found.into_iter().find_map(|p| store_logo(&p));
+    }
+    let exe = item.exe.as_deref().filter(|e| is_local(e));
+    // A launcher such as Discord's Update.exe has no icon of its own, the installed program does.
+    exe.and_then(|e| extract(e, 0)).or_else(|| of_app(apps.iter().find(|a| same_name(&item.name, &a.name))?))
 }
 
 /// winget cuts long names off with "…".
@@ -197,11 +216,15 @@ fn pixels(bitmap: HBITMAP) -> Option<Image> {
     }
 }
 
-/// The shell draws a Store app's logo on its own background colour, as in the Start menu.
 fn store(app: &App) -> Option<Image> {
     use windows::Management::Deployment::PackageManager;
     let full = app.id.strip_prefix("store|")?;
     let package = PackageManager::new().ok()?.FindPackageByUserSecurityIdPackageFullName(&Default::default(), &full.into()).ok()?;
+    store_logo(&package)
+}
+
+/// The shell draws a Store app's logo on its own background colour, as in the Start menu.
+fn store_logo(package: &windows::ApplicationModel::Package) -> Option<Image> {
     let entry = package.GetAppListEntries().ok()?.into_iter().next()?;
     let item = wide(format!(r"shell:AppsFolder\{}", entry.AppUserModelId().ok()?));
     unsafe {
