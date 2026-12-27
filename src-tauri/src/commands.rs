@@ -22,12 +22,12 @@ use trust_core::startup::{self, StartupItem};
 use trust_core::winget::{self, Update};
 use trust_core::{Error, Result, apps, dev, disk, dupes, icons, leftovers, ops, scan, schedule, util};
 use serde::Serialize;
-use tauri::ipc::Invoke;
-use tauri::{AppHandle, Manager};
+use tauri::ipc::{Invoke, InvokeBody, Request, Response};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_updater::UpdaterExt;
 use zeroize::Zeroizing;
 
-use crate::{State, jobs, passwords, tray};
+use crate::{State, jobs, passwords, screenshot, shortcuts, tray};
 
 fn settings_of(app: &AppHandle) -> Settings {
     app.state::<State>().settings.lock().unwrap().clone()
@@ -83,12 +83,14 @@ async fn settings_set(app: AppHandle, settings: Settings) -> Result<Settings> {
         new.schedule.rules.retain(|r| allowed.contains(&r.as_str()));
         new.protected.retain(|p| p.is_absolute());
         new.start_with_windows &= new.tray;
+        new.screenshots.folder = new.screenshots.folder.filter(|f| f.is_absolute());
         if new.schedule != old.schedule {
             schedule::sync(&new.schedule, &crate::exe())?;
         }
         if new.start_with_windows != old.start_with_windows {
             set_autostart(new.start_with_windows)?;
         }
+        shortcuts::change(&handle, &old, &new)?;
         settings::save(&new)?;
         *handle.state::<State>().settings.lock().unwrap() = new.clone();
         Ok((new.tray != old.tray || new.language != old.language, new))
@@ -343,6 +345,7 @@ fn open_page(page: String) -> Result<()> {
         "storage" => "ms-settings:storagesense",
         "recycle_bin" => "shell:RecycleBinFolder",
         "system_protection" => "ms-settings:about",
+        "keyboard" => "ms-settings:easeofaccess-keyboard",
         "project" => "https://github.com/emirhankiziloglu/trust-pc-manager",
         _ => return Err(Error::Invalid(page)),
     };
@@ -406,6 +409,77 @@ async fn password_save(app: AppHandle, item: Password) -> Result<()> {
 #[tauri::command]
 async fn password_remove(app: AppHandle, id: String) -> Result<()> {
     off_thread(move || passwords::remove(&app, &id)).await
+}
+
+#[tauri::command]
+fn shortcut_record(app: AppHandle, on: bool) {
+    shortcuts::record(&app, on)
+}
+
+// ---- screenshot ----
+
+#[derive(Serialize)]
+struct ShotInfo {
+    folder: PathBuf,
+    /// Shortcuts another program has, by id.
+    refused: Vec<String>,
+    /// Who gets Print Screen first, when that key alone is the shortcut.
+    rival: Option<&'static str>,
+    /// PowerToys' Text Extractor has one of the shortcuts too.
+    powertoys: bool,
+}
+
+#[tauri::command]
+async fn shot_info(app: AppHandle) -> Result<ShotInfo> {
+    off_thread(move || {
+        let s = settings_of(&app).screenshots;
+        let on: Vec<_> = [(s.enabled, s.shortcut), (s.text_enabled, s.text_shortcut)].into_iter().filter_map(|(on, k)| on.then_some(k)).collect();
+        let plain = on
+            .iter()
+            .any(|k| k.vk == 0x2C && !(k.ctrl || k.alt || k.shift || k.win));
+        Ok(ShotInfo {
+            folder: s.folder.map_or_else(trust_core::screenshot::default_folder, Ok)?,
+            refused: shortcuts::refused(&app),
+            rival: if plain { trust_core::screenshot::print_screen_rival() } else { None },
+            powertoys: trust_core::screenshot::powertoys_has(&on),
+        })
+    })
+    .await
+}
+#[tauri::command]
+fn shot_take(app: AppHandle) {
+    screenshot::take(&app, false)
+}
+#[tauri::command]
+async fn shot_scene(window: WebviewWindow) -> Result<screenshot::Scene> {
+    screenshot::scene(&window)
+}
+#[tauri::command]
+async fn shot_pixels(window: WebviewWindow) -> Result<Response> {
+    screenshot::pixels(&window).map(Response::new)
+}
+#[tauri::command]
+async fn shot_ready(window: WebviewWindow) -> Result<()> {
+    screenshot::ready(&window)
+}
+#[tauri::command]
+async fn shot_close(app: AppHandle) {
+    screenshot::close(&app)
+}
+#[tauri::command]
+async fn shot_copy_text(text: String) -> Result<()> {
+    off_thread(move || trust_core::screenshot::copy_text(&text)).await
+}
+/// The picture is the raw body; what to do with it is in the headers.
+#[tauri::command]
+async fn shot_finish(app: AppHandle, request: Request<'_>) -> Result<()> {
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let action = serde_json::from_value(header("action").into())?;
+    let size = |name| header(name).parse::<u32>().map_err(|_| Error::Invalid(name.into()));
+    let (width, height) = (size("width")?, size("height")?);
+    let InvokeBody::Raw(rgba) = request.body() else { return Err(Error::Invalid("body".into())) };
+    let rgba = rgba.clone();
+    off_thread(move || screenshot::finish(&app, action, &trust_core::screenshot::Picture::new(width, height, &rgba)?)).await
 }
 
 // ---- history ----
@@ -472,6 +546,7 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         services_list, services_icons, service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
         app_uninstall, leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
         open_page, tweaks_list, tweaks_apply, tweak_revert, profile_get, profile_set, repair_run, updates_list,
-        update_app, passwords_list, password_secret, password_save, password_remove, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install
+        update_app, passwords_list, password_secret, password_save, password_remove, shortcut_record, shot_info, shot_take, shot_scene, shot_pixels,
+        shot_ready, shot_close, shot_copy_text, shot_finish, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install
     ]
 }

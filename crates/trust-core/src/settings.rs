@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use crate::Result;
+use crate::hotkeys::Shortcut;
 use crate::util::{data_dir, write_atomic};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +57,28 @@ pub struct Automation {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Screenshots {
+    pub enabled: bool,
+    pub shortcut: Shortcut,
+    /// A second shortcut that copies the text in the chosen area.
+    pub text_enabled: bool,
+    pub text_shortcut: Shortcut,
+    /// `None`: the Screenshots folder of Windows.
+    pub folder: Option<PathBuf>,
+    /// Copying also writes a file.
+    pub save_copies: bool,
+}
+
+impl Default for Screenshots {
+    fn default() -> Self {
+        // Ctrl + Print Screen: Windows 11 keeps Print Screen alone for its own Snipping Tool.
+        let shortcut = Shortcut { ctrl: true, alt: false, shift: false, win: false, vk: 0x2C };
+        Self { enabled: true, shortcut, text_enabled: true, text_shortcut: Shortcut { shift: true, ..shortcut }, folder: None, save_copies: false }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     /// `system`, `tr` or `en`.
     pub language: String,
@@ -75,6 +98,7 @@ pub struct Settings {
     /// Starting with Windows is the default. It is switched on once; after that the user decides.
     pub autostart_offered: bool,
     pub check_updates: bool,
+    pub screenshots: Screenshots,
 }
 
 impl Default for Settings {
@@ -92,6 +116,7 @@ impl Default for Settings {
             start_with_windows: false,
             autostart_offered: false,
             check_updates: true,
+            screenshots: Screenshots::default(),
         }
     }
 }

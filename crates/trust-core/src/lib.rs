@@ -28,6 +28,7 @@ pub mod repair;
 pub mod restore_point;
 pub mod safety;
 pub mod scan;
+pub mod screenshot;
 pub mod schedule;
 pub mod services;
 pub mod settings;

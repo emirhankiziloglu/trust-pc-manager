@@ -27,10 +27,14 @@ pub fn sync(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     if !s.tray {
         return Ok(());
     }
-    let (open, quit) = if turkish(s) { ("Aç", "Çıkış") } else { ("Open", "Quit") };
+    let (open, shot, quit) = if turkish(s) { ("Aç", "Ekran görüntüsü al", "Çıkış") } else { ("Open", "Take a screenshot", "Quit") };
     let menu = Menu::with_items(
         app,
-        &[&MenuItem::with_id(app, "open", open, true, None::<&str>)?, &MenuItem::with_id(app, "quit", quit, true, None::<&str>)?],
+        &[
+            &MenuItem::with_id(app, "open", open, true, None::<&str>)?,
+            &MenuItem::with_id(app, "shot", shot, true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", quit, true, None::<&str>)?,
+        ],
     )?;
     let mut tray = TrayIconBuilder::with_id(ID).tooltip("TRust PC Manager").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
@@ -38,6 +42,7 @@ pub fn sync(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     }
     tray.on_menu_event(|app, e| match e.id.as_ref() {
         "open" => show(app),
+        "shot" => crate::screenshot::take(app, false),
         "quit" => app.exit(0),
         _ => {}
     })

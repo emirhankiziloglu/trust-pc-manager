@@ -309,13 +309,7 @@ fn data_uri(image: &Image) -> Option<String> {
     if image.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
         return None;
     }
-    let mut out = vec![];
-    let mut png = png::Encoder::new(&mut out, image.width, image.height);
-    png.set_color(png::ColorType::Rgba);
-    png.set_depth(png::BitDepth::Eight);
-    let mut writer = png.write_header().ok()?;
-    writer.write_image_data(&image.rgba).ok()?;
-    writer.finish().ok()?;
+    let out = crate::screenshot::png(image.width, image.height, &image.rgba).ok()?;
     Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(out)))
 }
 

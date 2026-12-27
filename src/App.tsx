@@ -22,6 +22,7 @@ import PrivacyIcon from '@mui/icons-material/VisibilityOffRounded';
 import RepairIcon from '@mui/icons-material/BuildRounded';
 import ScanIcon from '@mui/icons-material/RadarRounded';
 import ServicesIcon from '@mui/icons-material/SettingsSuggestRounded';
+import ScreenshotIcon from '@mui/icons-material/ScreenshotMonitorRounded';
 import SettingsIcon from '@mui/icons-material/SettingsRounded';
 import StartupIcon from '@mui/icons-material/RocketLaunchRounded';
 import StorageIcon from '@mui/icons-material/PieChartRounded';
@@ -48,6 +49,7 @@ import { Passwords } from './pages/Passwords';
 import { Privacy } from './pages/Privacy';
 import { Repair } from './pages/Repair';
 import { SchedulePage } from './pages/Schedule';
+import { ScreenshotPage } from './pages/Screenshot';
 import { Services } from './pages/Services';
 import { SettingsPage } from './pages/Settings';
 import { Startup } from './pages/Startup';
@@ -70,6 +72,7 @@ const pages: Record<PageId, { icon: SvgIconComponent; view: ComponentType }> = {
   gaming: { icon: GameIcon, view: Gaming },
   repair: { icon: RepairIcon, view: Repair },
   schedule: { icon: AutoMode, view: SchedulePage },
+  screenshot: { icon: ScreenshotIcon, view: ScreenshotPage },
   passwords: { icon: PasswordIcon, view: Passwords },
   history: { icon: HistoryIcon, view: History },
   settings: { icon: SettingsIcon, view: SettingsPage },
@@ -83,7 +86,7 @@ const rail: [Key | null, PageId[]][] = [
   ['group.clean', ['cleaner', 'disk', 'dupes', 'dev']],
   ['group.speed', ['monitor', 'startup', 'services', 'gaming']],
   ['group.programs', ['apps', 'updates']],
-  ['group.daily', ['passwords']],
+  ['group.daily', ['screenshot', 'passwords']],
   ['group.protect', ['privacy', 'repair', 'schedule', 'history']],
 ];
 
@@ -151,7 +154,7 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
     return (
       <ListItemButton
         key={id} selected={page === id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}
-        sx={{ borderRadius: 5, minHeight: 32, py: 0, px: 1.75, '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'tonal.main', color: 'tonal.text', '& svg': { color: 'tonal.text' } } }}
+        sx={{ borderRadius: 5, minHeight: 30, py: 0, px: 1.75, '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'tonal.main', color: 'tonal.text', '& svg': { color: 'tonal.text' } } }}
       >
         <ListItemIcon sx={{ minWidth: 34 }}>
           <Badge color="error" variant="dot" invisible={id !== 'settings' || !newVersion}><Icon sx={{ fontSize: 20 }} /></Badge>
@@ -197,7 +200,7 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
               <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
                 {rail.map(([group, ids]) => (
                   <List key={group ?? 'top'} dense disablePadding sx={{ mb: 0.5 }}>
-                    {group && <Typography variant="caption" color="textSecondary" component="li" sx={{ px: 1.75, py: 0.25, fontWeight: 600 }}>{t(group)}</Typography>}
+                    {group && <Typography variant="caption" color="textSecondary" component="li" sx={{ px: 1.75, fontWeight: 600 }}>{t(group)}</Typography>}
                     {ids.map(railItem)}
                   </List>
                 ))}

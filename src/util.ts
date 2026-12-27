@@ -33,7 +33,7 @@ export function errorText(e: unknown, t: T): string {
 }
 
 const named: Record<number, string> = {
-  19: 'Pause', 32: 'Space', 33: 'Page Up', 34: 'Page Down', 35: 'End', 36: 'Home', 37: '←', 38: '↑', 39: '→', 40: '↓', 45: 'Insert', 46: 'Delete',
+  19: 'Pause', 32: 'Space', 33: 'Page Up', 34: 'Page Down', 35: 'End', 36: 'Home', 37: '←', 38: '↑', 39: '→', 40: '↓', 44: 'Print Screen', 45: 'Insert', 46: 'Delete',
   106: 'Num *', 107: 'Num +', 109: 'Num -', 110: 'Num .', 111: 'Num /',
 };
 /** Name of a key a shortcut can use; empty for keys that differ per keyboard and for Ctrl, Alt and the like. */

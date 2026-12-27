@@ -4,6 +4,8 @@ mod automation;
 mod commands;
 mod jobs;
 mod passwords;
+mod screenshot;
+mod shortcuts;
 mod tray;
 
 use std::path::PathBuf;
@@ -87,6 +89,8 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(State { settings: Mutex::new(settings::load()), ..Default::default() })
+        .manage(passwords::Typing::default())
+        .manage(screenshot::Screens::default())
         .invoke_handler(commands::handler())
         .setup(move |app| {
             let s = {
@@ -100,16 +104,21 @@ fn main() {
             if !(hidden && s.tray) {
                 tray::show(app.handle());
             }
-            passwords::start(app.handle());
+            shortcuts::start(app.handle());
             automation::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.state::<State>().settings.lock().unwrap().tray
-            {
+            let WindowEvent::CloseRequested { api, .. } = event else { return };
+            if screenshot::is_overlay(window.label()) {
+                api.prevent_close();
+                screenshot::close(window.app_handle());
+            } else if window.state::<State>().settings.lock().unwrap().tray {
                 api.prevent_close();
                 let _ = window.hide();
+            } else {
+                // The hidden screenshot windows would keep the app running.
+                window.app_handle().exit(0);
             }
         })
         .build(tauri::generate_context!())

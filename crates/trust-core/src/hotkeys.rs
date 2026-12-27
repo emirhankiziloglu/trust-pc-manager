@@ -25,7 +25,8 @@ impl Shortcut {
     pub fn check(&self) -> Result<()> {
         // Space, page and arrow keys, Insert, Delete, digits, letters, number pad: the same key on every keyboard layout.
         let named = matches!(self.vk, 0x20..=0x28 | 0x2D | 0x2E | 0x30..=0x39 | 0x41..=0x5A | 0x60..=0x6F);
-        let function = matches!(self.vk, 0x13 | 0x70..=0x87);
+        // Pause, Print Screen and the F keys type nothing.
+        let function = matches!(self.vk, 0x13 | 0x2C | 0x70..=0x87);
         let held = [self.ctrl, self.alt, self.shift, self.win].into_iter().filter(|on| *on).count();
         if !(function || named && held >= 2) {
             return Err(Error::ShortcutWeak);
@@ -149,6 +150,7 @@ mod tests {
         assert_eq!(keys(true, true, false, 0xBA).check(), Err(Error::ShortcutWeak)); // differs per layout
         assert!(keys(true, false, true, 0x31).check().is_ok()); // Ctrl+Shift+1
         assert!(keys(false, false, false, 0x78).check().is_ok()); // F9
+        assert!(keys(false, false, false, 0x2C).check().is_ok()); // Print Screen
     }
 
     #[test]

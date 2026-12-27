@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useState } from 'react';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, Stack, Switch,
   TextField, Tooltip,
@@ -9,47 +8,15 @@ import EditIcon from '@mui/icons-material/EditOutlined';
 import KeyIcon from '@mui/icons-material/PasswordRounded';
 import HideIcon from '@mui/icons-material/VisibilityOffOutlined';
 import ShowIcon from '@mui/icons-material/VisibilityOutlined';
-import { listen } from '@tauri-apps/api/event';
 import { api } from '../api';
 import type { Password, Shortcut } from '../api';
 import { useApp, useLoad, useWork } from '../app-context';
+import { ShortcutField } from '../shortcut-field';
 import { Empty, Failed, Loading, Page, Panel, Row } from '../ui';
-import { errorText, keyName, shortcutText } from '../util';
+import { errorText, shortcutText } from '../util';
 
 type Draft = Omit<Password, 'shortcut'> & { secret: string; shortcut: Shortcut | null };
 const blank: Draft = { id: '', name: '', username: '', secret: '', shortcut: null, with_username: false, enter: false };
-
-/** Takes the next key combination. Tab, Enter and Esc alone keep their usual meaning. */
-function ShortcutField({ value, taken, onChange }: { value: Shortcut | null; taken: (id: string) => void; onChange: (s: Shortcut) => void }) {
-  const { t } = useApp();
-  const [held, setHeld] = useState('');
-  const [focused, setFocused] = useState(false);
-  // Keys that are already in use never reach this window; Windows hands them to the engine.
-  const report = useRef(taken);
-  report.current = taken;
-  useEffect(() => {
-    if (!focused) return;
-    const off = listen<string>('shortcut', (e) => report.current(e.payload));
-    return () => void off.then((f) => f());
-  }, [focused]);
-  const read = (e: KeyboardEvent): Shortcut => ({ ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, win: e.metaKey, vk: e.keyCode });
-  const press = (e: KeyboardEvent) => {
-    const s = read(e);
-    if (['Tab', 'Enter', 'Escape'].includes(e.key) && !s.ctrl && !s.alt && !s.win) return;
-    e.preventDefault();
-    if (keyName(s.vk)) {
-      setHeld('');
-      onChange(s);
-    } else setHeld(shortcutText({ ...s, vk: 0 }));
-  };
-  return (
-    <TextField
-      label={t('pw.shortcut')} value={held || (value ? shortcutText(value) : '')} placeholder={t('pw.shortcut_press')} helperText={t('pw.shortcut_help')}
-      onKeyDown={press} onKeyUp={(e) => held && setHeld(shortcutText({ ...read(e), vk: 0 }))} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); setHeld(''); }}
-      slotProps={{ htmlInput: { readOnly: true }, inputLabel: { shrink: true } }}
-    />
-  );
-}
 
 function Editor({ start, names, close, saved }: { start: Draft; names: Map<string, string>; close: () => void; saved: () => Promise<void> }) {
   const { t } = useApp();
@@ -88,7 +55,7 @@ function Editor({ start, names, close, saved }: { start: Draft; names: Map<strin
                 input: { endAdornment: <InputAdornment position="end"><Tooltip title={look}><IconButton size="small" edge="end" aria-label={look} onClick={show}>{shown ? <HideIcon fontSize="small" /> : <ShowIcon fontSize="small" />}</IconButton></Tooltip></InputAdornment> },
               }}
             />
-            <ShortcutField value={d.shortcut} onChange={(shortcut) => set({ shortcut })} taken={(id) => id !== d.id && setError(t('err.shortcut_taken', { d: names.get(id) ?? '' }))} />
+            <ShortcutField value={d.shortcut} onChange={(shortcut) => set({ shortcut })} taken={(id) => id !== d.id && setError(t('err.shortcut_taken', { d: names.get(id) ?? t(id === 'screenshot-text' ? 'shot.read_short' : 'nav.screenshot') }))} />
             <Box>
               <FormControlLabel disabled={!d.username.trim()} label={t('pw.with_username')} control={<Switch checked={d.with_username && !!d.username.trim()} onChange={(e) => set({ with_username: e.target.checked })} />} />
               <FormControlLabel label={t('pw.enter')} control={<Switch checked={d.enter} onChange={(e) => set({ enter: e.target.checked })} />} />

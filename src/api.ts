@@ -58,10 +58,14 @@ export type Settings = {
   automation: { game_detect: boolean; games: string[]; battery_saver: boolean };
   gaming: { best_power: boolean; game_mode: boolean; no_recording: boolean; mute_notifications: boolean; close: string[] };
   tray: boolean; start_with_windows: boolean; autostart_offered: boolean; check_updates: boolean;
+  screenshots: { enabled: boolean; shortcut: Shortcut; text_enabled: boolean; text_shortcut: Shortcut; folder: string | null; save_copies: boolean };
 };
 /** `vk` is the Windows key code, the same number as `keyCode` in the browser. */
 export type Shortcut = { ctrl: boolean; alt: boolean; shift: boolean; win: boolean; vk: number };
 export type Password = { id: string; name: string; username: string; shortcut: Shortcut; with_username: boolean; enter: boolean };
+export type Area = { x: number; y: number; width: number; height: number };
+export type ShotScene = { width: number; height: number; windows: Area[]; turkish: boolean; read: boolean };
+export type ShotAction = 'copy' | 'save' | 'text';
 export type Info = { version: string; elevated: boolean; turkish: boolean; settings: Settings; schedulable: string[] };
 export type ApiError = { code: string; detail?: string };
 export type Progress = { job: string; percent: number | null; message: string; items: number; bytes: number };
@@ -98,7 +102,7 @@ export const api = {
   devScan: (root: string) => invoke<Artifact[]>('dev_scan', { root }),
   devRemove: (paths: string[]) => invoke<CleanReport>('dev_remove', { paths }),
   reveal: (path: string) => invoke<void>('reveal', { path }),
-  openPage: (page: 'security' | 'windows_update' | 'storage' | 'recycle_bin' | 'project') => invoke<void>('open_page', { page }),
+  openPage: (page: 'security' | 'windows_update' | 'storage' | 'recycle_bin' | 'keyboard' | 'project') => invoke<void>('open_page', { page }),
   tweaks: () => invoke<Tweak[]>('tweaks_list'),
   applyTweaks: (ids: string[]) => invoke<[string, ApiError][]>('tweaks_apply', { ids }),
   revertTweak: (id: string) => invoke<void>('tweak_revert', { id }),
@@ -112,6 +116,17 @@ export const api = {
   /** `secret: null` keeps the stored password. */
   savePassword: (item: Password & { secret: string | null }) => invoke<void>('password_save', { item }),
   removePassword: (id: string) => invoke<void>('password_remove', { id }),
+  /** While a shortcut is being chosen, pressing one that exists reports it instead of running it. */
+  recordShortcut: (on: boolean) => invoke<void>('shortcut_record', { on }),
+  shotInfo: () => invoke<{ folder: string; refused: string[]; rival: string | null; powertoys: boolean }>('shot_info'),
+  shotTake: () => invoke<void>('shot_take'),
+  shotScene: () => invoke<ShotScene>('shot_scene'),
+  shotPixels: () => invoke<ArrayBuffer>('shot_pixels'),
+  shotReady: () => invoke<void>('shot_ready'),
+  shotClose: () => invoke<void>('shot_close'),
+  shotCopyText: (text: string) => invoke<void>('shot_copy_text', { text }),
+  shotFinish: (action: ShotAction, width: number, height: number, pixels: Uint8ClampedArray) =>
+    invoke<void>('shot_finish', new Uint8Array(pixels.buffer), { headers: { action, width: String(width), height: String(height) } }),
   history: () => invoke<Entry[]>('history_list'),
   undo: (id: string) => invoke<{ failed: string[] }>('history_undo', { id }),
   clearHistory: () => invoke<void>('history_clear'),
