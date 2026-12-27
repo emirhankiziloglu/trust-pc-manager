@@ -275,12 +275,12 @@ export const TwoLines = ({ title, sub, mark }: { title: string; sub?: string; ma
   </Box>
 );
 
-/** Icon of a program, or its first letter while loading and when it has none. */
-export const AppIcon = ({ src, name, size = 32 }: { src?: string; name: string; size?: number }) => src ? (
+/** Icon of a program; `fallback` or its first letter while loading and when it has none. */
+export const AppIcon = ({ src, name, size = 32, fallback }: { src?: string; name: string; size?: number; fallback?: ReactNode }) => src ? (
   <Box component="img" src={src} alt="" draggable={false} sx={{ width: size, height: size, flexShrink: 0, objectFit: 'contain', borderRadius: 1 }} />
 ) : (
   <Box aria-hidden sx={{ width: size, height: size, flexShrink: 0, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: 'tonal.main', color: 'tonal.text', fontWeight: 650, fontSize: size * 0.45 }}>
-    {(name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()}
+    {fallback ?? (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()}
   </Box>
 );
 

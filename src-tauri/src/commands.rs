@@ -11,6 +11,7 @@ use trust_core::gaming::{self, GamingState, Profile};
 use trust_core::journal::{Entry, Journal, Kind};
 use trust_core::leftovers::Leftover;
 use trust_core::monitor::{self, Monitor, Process, Sample, Volume};
+use trust_core::passwords::{Password, Vault};
 use trust_core::privacy::{self, TweakState};
 use trust_core::registry::{self, Hive, Raw, Snapshot};
 use trust_core::repair::{RepairReport, Tool};
@@ -24,8 +25,9 @@ use serde::Serialize;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
+use zeroize::Zeroizing;
 
-use crate::{State, jobs, tray};
+use crate::{State, jobs, passwords, tray};
 
 fn settings_of(app: &AppHandle) -> Settings {
     app.state::<State>().settings.lock().unwrap().clone()
@@ -140,6 +142,10 @@ async fn startup_set(id: String, enabled: bool) -> Result<()> {
 #[tauri::command]
 async fn services_list() -> Result<Vec<Service>> {
     off_thread(services::list).await
+}
+#[tauri::command]
+async fn services_icons() -> Result<HashMap<String, String>> {
+    off_thread(icons::for_services).await
 }
 #[tauri::command]
 async fn service_start(name: String, start: StartType) -> Result<()> {
@@ -383,6 +389,25 @@ async fn update_app(app: AppHandle, id: String, name: String) -> Result<()> {
     jobs::run(app, "upgrade", move |_, ctx| ops::upgrade_app(&id, &name, ctx)).await
 }
 
+// ---- passwords ----
+
+#[tauri::command]
+async fn passwords_list(app: AppHandle) -> Result<passwords::List> {
+    off_thread(move || passwords::list(&app)).await
+}
+#[tauri::command]
+async fn password_secret(id: String) -> Result<Option<Zeroizing<String>>> {
+    off_thread(move || Ok(Vault::default().get(&id)?.secret)).await
+}
+#[tauri::command]
+async fn password_save(app: AppHandle, item: Password) -> Result<()> {
+    off_thread(move || passwords::save(&app, item)).await
+}
+#[tauri::command]
+async fn password_remove(app: AppHandle, id: String) -> Result<()> {
+    off_thread(move || passwords::remove(&app, &id)).await
+}
+
 // ---- history ----
 
 #[tauri::command]
@@ -443,11 +468,10 @@ async fn self_update_install(app: AppHandle) -> Result<()> {
 
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_icons, startup_set, services_list,
-        service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
-        app_uninstall,
-        leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
+        app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_icons, startup_set,
+        services_list, services_icons, service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
+        app_uninstall, leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
         open_page, tweaks_list, tweaks_apply, tweak_revert, profile_get, profile_set, repair_run, updates_list,
-        update_app, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install
+        update_app, passwords_list, password_secret, password_save, password_remove, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install
     ]
 }

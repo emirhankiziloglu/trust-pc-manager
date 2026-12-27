@@ -14,8 +14,10 @@ use winreg::enums::*;
 
 use crate::apps::{self, App};
 use crate::registry::Hive;
+use crate::services::{self, Service};
 use crate::startup::{self, Source, StartupItem};
 use crate::util::{expand_env, wide};
+use crate::Result;
 
 /// Drawn at 32 px, so it stays sharp at 150 % display scaling.
 const SIDE: u32 = 48;
@@ -54,6 +56,37 @@ fn of_startup(item: &StartupItem, apps: &[App]) -> Option<Image> {
     let exe = item.exe.as_deref().filter(|e| is_local(e));
     // A launcher such as Discord's Update.exe has no icon of its own, the installed program does.
     exe.and_then(|e| extract(e, 0)).or_else(|| of_app(apps.iter().find(|a| same_name(&item.name, &a.name))?))
+}
+
+/// Icon per service name. Windows' own services share a few host programs, so they get none.
+pub fn for_services() -> Result<HashMap<String, String>> {
+    let apps = apps::list();
+    let services = services::list()?;
+    let of = |s: &Service| {
+        let exe = startup::exe_of(s.path.trim_start_matches(r"\??\")).filter(|e| is_local(e))?;
+        // Most service programs have no icon of their own; the program they belong to does.
+        extract(&exe, 0).or_else(|| of_app(owner(&exe, &apps).or_else(|| apps.iter().find(|a| same_name(&s.display, &a.name)))?))
+    };
+    Ok(services.par_iter().filter(|s| !s.windows).filter_map(|s| Some((s.name.clone(), data_uri(&of(s)?)?))).collect())
+}
+
+/// The installed program whose folder holds this file; the deepest folder wins.
+fn owner<'a>(file: &Path, apps: &'a [App]) -> Option<&'a App> {
+    apps.iter()
+        .filter_map(|a| {
+            let icon = apps::display_icon(&a.id).and_then(|s| icon_source(&s));
+            let folders = [a.location.clone(), icon.and_then(|(p, _)| p.parent().map(Path::to_path_buf))];
+            Some((folders.into_iter().flatten().filter(|f| holds(f, file)).map(|f| f.components().count()).max()?, a))
+        })
+        .max_by_key(|(depth, _)| *depth)
+        .map(|(_, a)| a)
+}
+
+fn holds(folder: &Path, file: &Path) -> bool {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let folder = lower(folder);
+    // `C:\Program Files` and its shared folder belong to everybody.
+    folder.components().count() > 3 && !folder.ends_with("common files") && lower(file).starts_with(folder)
 }
 
 /// winget cuts long names off with "…".
@@ -298,6 +331,15 @@ mod tests {
         assert_eq!(icon_source(r"\\?\UNC\server\share\a.ico"), None);
         assert_eq!(icon_source("a.exe"), None);
         assert_eq!(icon_source(""), None);
+    }
+
+    #[test]
+    fn a_folder_holds_its_own_files_only() {
+        let file = Path::new(r"C:\Program Files\Docker\Docker\com.docker.service");
+        assert!(holds(Path::new(r"c:\program files\docker\"), file));
+        assert!(!holds(Path::new(r"C:\Program Files\Dock"), file));
+        assert!(!holds(Path::new(r"C:\Program Files"), file) && !holds(Path::new(r"C:\"), file));
+        assert!(!holds(Path::new(r"C:\Program Files\Common Files"), Path::new(r"C:\Program Files\Common Files\A\a.exe")));
     }
 
     #[test]

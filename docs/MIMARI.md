@@ -26,6 +26,7 @@ React + MUI (src/)  ──invoke/emit──►  src-tauri (kabuk, tepsi, güncel
 | `apps`, `leftovers` | Kaldırma ve kalıntılar |
 | `disk`, `dupes`, `dev` | Alan analizi, yinelenenler, proje çıktıları |
 | `privacy`, `gaming` | Geri alınabilir ayarlar, profiller |
+| `passwords`, `hotkeys`, `typing` | Kısayolla şifre yazma: DPAPI ile şifreli dosya, `RegisterHotKey`, `SendInput`. Klavye kancası yok |
 | `repair`, `winget`, `schedule` | DISM/SFC/CHKDSK, güncellemeler, Görev Zamanlayıcı |
 | `journal`, `recycle` | İşlem geçmişi ve geri alma |
 | `elevate` | Yetkili yardımcı işlem |

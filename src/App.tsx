@@ -17,6 +17,7 @@ import HistoryIcon from '@mui/icons-material/HistoryRounded';
 import MaxIcon from '@mui/icons-material/CropSquareRounded';
 import MinIcon from '@mui/icons-material/RemoveRounded';
 import MonitorIcon from '@mui/icons-material/MonitorHeartRounded';
+import PasswordIcon from '@mui/icons-material/PasswordRounded';
 import PrivacyIcon from '@mui/icons-material/VisibilityOffRounded';
 import RepairIcon from '@mui/icons-material/BuildRounded';
 import ScanIcon from '@mui/icons-material/RadarRounded';
@@ -43,6 +44,7 @@ import { Gaming } from './pages/Gaming';
 import { History } from './pages/History';
 import { Home } from './pages/Home';
 import { MonitorPage } from './pages/Monitor';
+import { Passwords } from './pages/Passwords';
 import { Privacy } from './pages/Privacy';
 import { Repair } from './pages/Repair';
 import { SchedulePage } from './pages/Schedule';
@@ -68,6 +70,7 @@ const pages: Record<PageId, { icon: SvgIconComponent; view: ComponentType }> = {
   gaming: { icon: GameIcon, view: Gaming },
   repair: { icon: RepairIcon, view: Repair },
   schedule: { icon: AutoMode, view: SchedulePage },
+  passwords: { icon: PasswordIcon, view: Passwords },
   history: { icon: HistoryIcon, view: History },
   settings: { icon: SettingsIcon, view: SettingsPage },
   toolbox: { icon: ToolboxIcon, view: Toolbox },
@@ -80,6 +83,7 @@ const rail: [Key | null, PageId[]][] = [
   ['group.clean', ['cleaner', 'disk', 'dupes', 'dev']],
   ['group.speed', ['monitor', 'startup', 'services', 'gaming']],
   ['group.programs', ['apps', 'updates']],
+  ['group.daily', ['passwords']],
   ['group.protect', ['privacy', 'repair', 'schedule', 'history']],
 ];
 
@@ -147,7 +151,7 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
     return (
       <ListItemButton
         key={id} selected={page === id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}
-        sx={{ borderRadius: 5, minHeight: 34, py: 0, px: 1.75, '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'tonal.main', color: 'tonal.text', '& svg': { color: 'tonal.text' } } }}
+        sx={{ borderRadius: 5, minHeight: 32, py: 0, px: 1.75, '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'tonal.main', color: 'tonal.text', '& svg': { color: 'tonal.text' } } }}
       >
         <ListItemIcon sx={{ minWidth: 34 }}>
           <Badge color="error" variant="dot" invisible={id !== 'settings' || !newVersion}><Icon sx={{ fontSize: 20 }} /></Badge>
@@ -165,8 +169,9 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
           <Typography sx={{ fontWeight: 700, pointerEvents: 'none', whiteSpace: 'nowrap' }}>TRust PC Manager</Typography>
           <Box data-tauri-drag-region sx={{ flex: 1, alignSelf: 'stretch', display: 'flex', justifyContent: 'center' }}>
             {!expert && (
-              <Tabs value={tab} onChange={(_, v: PageId) => go(v)} component="nav" sx={{ alignSelf: 'flex-end' }}>
-                {easyTabs.map((id) => <Tab key={id} value={id} label={label(id)} />)}
+              <Tabs value={tab} component="nav" sx={{ alignSelf: 'flex-end' }}>
+                {/* onClick, not onChange: on a tool's page this tab is already selected and still has to lead back to the list. */}
+                {easyTabs.map((id) => <Tab key={id} value={id} label={label(id)} onClick={() => go(id)} />)}
               </Tabs>
             )}
           </Box>
@@ -188,14 +193,15 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
         </Stack>
         <Stack direction="row" sx={{ flex: 1, minHeight: 0 }}>
           {expert && (
-            <Stack component="nav" sx={{ width: 212, flexShrink: 0, px: 1, pb: 1, overflowY: 'auto' }}>
-              {rail.map(([group, ids]) => (
-                <List key={group ?? 'top'} dense disablePadding sx={{ mb: 0.5 }}>
-                  {group && <Typography variant="caption" color="textSecondary" component="li" sx={{ px: 1.75, py: 0.25, fontWeight: 600 }}>{t(group)}</Typography>}
-                  {ids.map(railItem)}
-                </List>
-              ))}
-              <Box sx={{ flex: 1 }} />
+            <Stack component="nav" sx={{ width: 212, flexShrink: 0, px: 1, pb: 1 }}>
+              <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                {rail.map(([group, ids]) => (
+                  <List key={group ?? 'top'} dense disablePadding sx={{ mb: 0.5 }}>
+                    {group && <Typography variant="caption" color="textSecondary" component="li" sx={{ px: 1.75, py: 0.25, fontWeight: 600 }}>{t(group)}</Typography>}
+                    {ids.map(railItem)}
+                  </List>
+                ))}
+              </Box>
               <List dense disablePadding>{railItem('settings')}</List>
             </Stack>
           )}

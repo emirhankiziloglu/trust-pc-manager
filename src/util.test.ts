@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keys, translate } from './i18n';
-import { bytes, crumbs, errorText, fold, percent, pickDuplicates, reasonText } from './util';
+import { bytes, crumbs, errorText, fold, percent, pickDuplicates, reasonText, shortcutText } from './util';
 import type { T } from './i18n';
 
 const t: T = (k, v) => translate('en', k, v);
@@ -31,6 +31,12 @@ describe('helpers', () => {
     expect(bytes(0, 'en')).toBe('0 B');
     expect(bytes(1536 * 1024 * 1024, 'tr')).toBe('1,5 GB');
     expect(bytes(1536 * 1024 * 1024, 'en')).toBe('1.5 GB');
+  });
+  it('names shortcuts', () => {
+    const none = { ctrl: false, alt: false, shift: false, win: false };
+    expect(shortcutText({ ...none, ctrl: true, shift: true, vk: 49 })).toBe('Ctrl + Shift + 1');
+    expect(shortcutText({ ...none, vk: 120 })).toBe('F9');
+    expect(shortcutText({ ...none, alt: true, vk: 186 })).toBe('Alt');
   });
   it('writes percentages the way each language does', () => {
     expect(percent(60, 'tr')).toBe('%60');

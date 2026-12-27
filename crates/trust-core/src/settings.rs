@@ -72,6 +72,8 @@ pub struct Settings {
     /// Keep running in the tray when the window closes.
     pub tray: bool,
     pub start_with_windows: bool,
+    /// Starting with Windows is the default. It is switched on once; after that the user decides.
+    pub autostart_offered: bool,
     pub check_updates: bool,
 }
 
@@ -88,6 +90,7 @@ impl Default for Settings {
             gaming: Default::default(),
             tray: false,
             start_with_windows: false,
+            autostart_offered: false,
             check_updates: true,
         }
     }

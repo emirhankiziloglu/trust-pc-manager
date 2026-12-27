@@ -57,8 +57,11 @@ export type Settings = {
   protected: string[]; recycle_junk: boolean; schedule: Schedule;
   automation: { game_detect: boolean; games: string[]; battery_saver: boolean };
   gaming: { best_power: boolean; game_mode: boolean; no_recording: boolean; mute_notifications: boolean; close: string[] };
-  tray: boolean; start_with_windows: boolean; check_updates: boolean;
+  tray: boolean; start_with_windows: boolean; autostart_offered: boolean; check_updates: boolean;
 };
+/** `vk` is the Windows key code, the same number as `keyCode` in the browser. */
+export type Shortcut = { ctrl: boolean; alt: boolean; shift: boolean; win: boolean; vk: number };
+export type Password = { id: string; name: string; username: string; shortcut: Shortcut; with_username: boolean; enter: boolean };
 export type Info = { version: string; elevated: boolean; turkish: boolean; settings: Settings; schedulable: string[] };
 export type ApiError = { code: string; detail?: string };
 export type Progress = { job: string; percent: number | null; message: string; items: number; bytes: number };
@@ -75,6 +78,7 @@ export const api = {
   startupIcons: () => invoke<Record<string, string>>('startup_icons'),
   setStartup: (id: string, enabled: boolean) => invoke<void>('startup_set', { id, enabled }),
   services: () => invoke<Service[]>('services_list'),
+  serviceIcons: () => invoke<Record<string, string>>('services_icons'),
   setServiceStart: (name: string, start: StartType) => invoke<void>('service_start', { name, start }),
   runService: (name: string, run: boolean) => invoke<void>('service_run', { name, run }),
   sample: () => invoke<Sample>('monitor_sample'),
@@ -103,6 +107,11 @@ export const api = {
   repair: (tool: Tool) => invoke<RepairReport>('repair_run', { tool }),
   updates: () => invoke<Update[]>('updates_list'),
   updateApp: (id: string, name: string) => invoke<void>('update_app', { id, name }),
+  passwords: () => invoke<{ items: Password[]; refused: string[] }>('passwords_list'),
+  passwordSecret: (id: string) => invoke<string>('password_secret', { id }),
+  /** `secret: null` keeps the stored password. */
+  savePassword: (item: Password & { secret: string | null }) => invoke<void>('password_save', { item }),
+  removePassword: (id: string) => invoke<void>('password_remove', { id }),
   history: () => invoke<Entry[]>('history_list'),
   undo: (id: string) => invoke<{ failed: string[] }>('history_undo', { id }),
   clearHistory: () => invoke<void>('history_clear'),

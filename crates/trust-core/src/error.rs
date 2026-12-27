@@ -16,6 +16,15 @@ pub enum Error {
     NotFound(String),
     #[error("invalid request: {0}")]
     Invalid(String),
+    /// Keys people use all the time, or keys that differ per keyboard.
+    #[error("this shortcut is too common")]
+    ShortcutWeak,
+    /// The keys type this character.
+    #[error("this shortcut types {0}")]
+    ShortcutTypes(String),
+    /// Who has it: one of our own names, or empty for another program.
+    #[error("this shortcut is taken: {0}")]
+    ShortcutTaken(String),
     #[error("i/o: {0}")]
     Io(String),
     #[error("windows: {0}")]

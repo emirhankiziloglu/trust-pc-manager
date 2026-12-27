@@ -3,6 +3,7 @@
 mod automation;
 mod commands;
 mod jobs;
+mod passwords;
 mod tray;
 
 use std::path::PathBuf;
@@ -56,6 +57,16 @@ fn adopt_old_data() {
     }
 }
 
+/// Shortcuts and automatic profiles only work while the app runs, so it starts with Windows, quietly in the tray.
+/// Done once, also for copies from before this was the default. Switching it off in Settings is final.
+fn start_with_windows_once(s: &mut Settings) {
+    if s.autostart_offered || cfg!(debug_assertions) || commands::set_autostart(true).is_err() {
+        return;
+    }
+    (s.tray, s.start_with_windows, s.autostart_offered) = (true, true, true);
+    let _ = settings::save(s);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -73,16 +84,23 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(State { settings: Mutex::new(settings::load()), ..Default::default() })
         .invoke_handler(commands::handler())
         .setup(move |app| {
-            let s = app.state::<State>().settings.lock().unwrap().clone();
+            let s = {
+                let state = app.state::<State>();
+                let mut s = state.settings.lock().unwrap();
+                start_with_windows_once(&mut s);
+                s.clone()
+            };
             tray::sync(app.handle(), &s)?;
             // A window that stays hidden without a tray icon could never be opened again.
             if !(hidden && s.tray) {
                 tray::show(app.handle());
             }
+            passwords::start(app.handle());
             automation::start(app.handle().clone());
             Ok(())
         })

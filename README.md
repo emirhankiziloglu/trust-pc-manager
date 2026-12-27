@@ -20,6 +20,7 @@ Windows 11 için açık kaynaklı bakım ve temizlik uygulaması. Reklam, abonel
 - **Program kaldırma** ve ardından kalıntı temizliği. **winget** ile güncelleme.
 - **Gizlilik ayarları:** her birinin eski değeri saklanır.
 - **Oyun, Çalışma ve Pil profilleri:** oyun açılınca kendiliğinden geçiş, bitince eski ayarlara dönüş.
+- **Şifre yazıcı:** kısayola basınca şifreni (istersen kullanıcı adıyla) o an açık olan alana yazar. Windows hesabınla şifrelenir, bilgisayardan çıkmaz.
 - **Windows onarımı:** DISM, SFC, CHKDSK, geri yükleme noktası.
 - **Otomatik bakım**, işlem geçmişi ve geri alma.
 - **Kolay mod** ve **Uzman mod**, açık ve koyu tema, Türkçe ve İngilizce, imzalı uygulama içi güncelleme.
@@ -65,7 +66,7 @@ Open source maintenance app for Windows 11, without ads, subscriptions or teleme
 
 ![Expert mode](docs/expert-mode.png)
 
-One-click scan, cache cleaning with preview, disk space and duplicate analysis, developer caches, startup and service control, live monitoring, uninstaller with leftover cleaning, winget updates, reversible privacy settings, gaming/work/battery profiles, Windows repair tools, scheduled cleaning, history with undo, and signed in-app updates. Easy and Expert mode, light and dark theme, Turkish and English.
+One-click scan, cache cleaning with preview, disk space and duplicate analysis, developer caches, startup and service control, live monitoring, uninstaller with leftover cleaning, winget updates, reversible privacy settings, gaming/work/battery profiles, a password typer (a shortcut types your password into the current field), Windows repair tools, scheduled cleaning, history with undo, and signed in-app updates. Easy and Expert mode, light and dark theme, Turkish and English.
 
 It does not "clean" the registry, "flush" memory, or switch off Defender, the firewall or Windows Update. It runs as a normal user and asks for approval only for steps that need it; the elevated helper accepts a fixed list of operations, never free commands.
 
