@@ -1,8 +1,11 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::Result;
+use crate::gaming::{Boost, GameRef, Preset, Wish};
 use crate::hotkeys::Shortcut;
+use crate::library::Manual;
 use crate::util::{data_dir, write_atomic};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,14 +49,75 @@ impl Default for Schedule {
 #[serde(default)]
 #[derive(Default)]
 pub struct Automation {
-    /// Switch to the Gaming profile while one of `games` runs.
+    /// Boost while a game from the library, or one of `games`, runs.
     pub game_detect: bool,
-    /// Executable names, for example `witcher3.exe`.
+    /// More games by executable name, for example `witcher3.exe`.
     pub games: Vec<String>,
     /// Switch to the Battery profile while on battery.
     pub battery_saver: bool,
 }
 
+/// What one game gets instead of the default.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameSettings {
+    /// Never boost this one.
+    pub off: bool,
+    /// `None`: the preset for all games.
+    pub preset: Option<Preset>,
+    pub wish: Wish,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Booster {
+    pub preset: Preset,
+    /// By game id.
+    pub games: BTreeMap<String, GameSettings>,
+    pub manual: Vec<Manual>,
+    /// Programs the booster never touches.
+    pub keep: Vec<String>,
+    /// Programs that are turned down from the start, busy or not.
+    pub always: Vec<String>,
+    /// Record frame times while a game runs.
+    pub measure: bool,
+    pub overlay: bool,
+    /// Where the connection test sends its packets.
+    pub ping_host: String,
+}
+
+impl Default for Booster {
+    fn default() -> Self {
+        Self {
+            preset: Preset::Custom,
+            games: BTreeMap::new(),
+            manual: vec![],
+            keep: vec![],
+            always: vec![],
+            measure: true,
+            overlay: false,
+            ping_host: "1.1.1.1".into(),
+        }
+    }
+}
+
+impl Settings {
+    /// What a game gets when it starts; `None` when the user switched it off for this game.
+    pub fn boost(&self, game: Option<GameRef>) -> Option<Boost> {
+        let own = game
+            .as_ref()
+            .and_then(|g| self.booster.games.get(&g.id))
+            .cloned()
+            .unwrap_or_default();
+        let preset = own.preset.unwrap_or(self.booster.preset);
+        (!own.off).then(|| Boost {
+            preset,
+            options: preset.options(&self.gaming),
+            wish: own.wish,
+            game,
+        })
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -91,7 +155,9 @@ pub struct Settings {
     pub recycle_junk: bool,
     pub schedule: Schedule,
     pub automation: Automation,
+    /// The switches of the user's own preset.
     pub gaming: crate::gaming::GamingOptions,
+    pub booster: Booster,
     /// Keep running in the tray when the window closes.
     pub tray: bool,
     pub start_with_windows: bool,
@@ -112,6 +178,7 @@ impl Default for Settings {
             schedule: Schedule::default(),
             automation: Automation::default(),
             gaming: Default::default(),
+            booster: Booster::default(),
             tray: false,
             start_with_windows: false,
             autostart_offered: false,
@@ -144,5 +211,20 @@ mod tests {
         assert_eq!(s.schedule.hour, 3);
         assert_eq!(s.schedule.frequency, Frequency::Weekly);
         assert!(s.check_updates);
+    }
+
+    #[test]
+    fn a_game_can_have_its_own_preset_or_none() {
+        let s: Settings = serde_json::from_str(r#"{"booster":{"preset":"balanced","games":{"a":{"off":true},"b":{"preset":"maximum"}}}}"#).unwrap();
+        let get = |id: &str| {
+            s.boost(Some(GameRef {
+                id: id.into(),
+                name: id.into(),
+            }))
+        };
+        assert!(get("a").is_none());
+        assert_eq!(get("b").unwrap().preset, Preset::Maximum);
+        assert_eq!(get("c").unwrap().preset, Preset::Balanced);
+        assert_eq!(s.boost(None).unwrap().preset, Preset::Balanced);
     }
 }

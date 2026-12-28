@@ -26,6 +26,9 @@ React + MUI (src/)  ──invoke/emit──►  src-tauri (kabuk, tepsi, güncel
 | `apps`, `leftovers` | Kaldırma ve kalıntılar |
 | `disk`, `dupes`, `dev` | Alan analizi, yinelenenler, proje çıktıları |
 | `privacy`, `gaming` | Geri alınabilir ayarlar, profiller |
+| `booster`, `background`, `tuning`, `changes`, `library` | Oyun güçlendirici: algılama, arka planı kısma, değişiklik defteri. Ayrıntı: [GAME_BOOSTER_PLAN.md](../GAME_BOOSTER_PLAN.md) |
+| `frames`, `sensors`, `sessions`, `advice`, `hud` | FPS sayımı (ETW, oyuna girmeden), donanım değerleri, oturumlar, karşılaştırma, öneriler, gösterge |
+| `display`, `audio`, `network` | Oyun başına ekran ve ses, bağlantı ölçümü |
 | `screenshot` | Ekranları yakalama, PNG, pano, kaydetme ve Windows'un çevrimdışı metin okuması. Seçim ekranı ayrı bir sayfa: `shot.html`, `src/shot`. Her monitöre bir pencere açılır, çizim resmin kendi pikselinde yapılır |
 | `passwords`, `hotkeys`, `typing` | Kısayolla şifre yazma: DPAPI ile şifreli dosya, `RegisterHotKey`, `SendInput`. Klavye kancası yok |
 | `repair`, `winget`, `schedule` | DISM/SFC/CHKDSK, güncellemeler, Görev Zamanlayıcı |
@@ -38,6 +41,9 @@ Uygulama normal kullanıcı olarak açılır. Yönetici gerektiren bir işlem is
 tek o işlem için başlatılır. İstek serbest komut değil, sabit bir işlem listesinden (`ElevatedOp`) biridir ve
 yardımcı işlem her parametreyi yeniden doğrular. Sonuç named pipe ile döner, pipe'a bağlanan sürecin kimliği denetlenir.
 
+Oyun sırasında kare saymak için yardımcı, oyun bitene kadar açık kalabilir. Kullanıcı bunun yerine hesabını bir kez
+"Performans Günlüğü Kullanıcıları" grubuna ekletebilir; o zaman yönetici hakkı gerekmez.
+
 Kurulum tüm kullanıcılar için yapılır (Program Files), çünkü yönetici olarak başlatılan exe'yi normal bir program
 değiştirememeli. Kaldırıcı, `--cleanup` ile zamanlanmış görevi, başlangıç kaydını ve etkin profili geri alır.
 Güncelleme paketi minisign ile imzalıdır; imzası tutmayan paket kurulmaz.
@@ -48,7 +54,7 @@ Güncelleme paketi minisign ile imzalıdır; imzası tutmayan paket kurulmaz.
 2. Önbellekler kalıcı silinir (yeniden oluşurlar). Kullanıcının seçtiği dosyalar ve kalıntılar Geri Dönüşüm Kutusu'na gider.
 3. Ayar değişikliklerinde önceki değer saklanır; geri alma bu değeri yazar, "varsayılan"ı değil.
 4. Registry temizliği, RAM boşaltma, Defender/güvenlik duvarı/UAC/Windows Update kapatma yok.
-5. Ağ erişimi yalnızca güncelleme denetimi (GitHub) ve winget'tir. Telemetri yok.
+5. Ağ erişimi yalnızca güncelleme denetimi (GitHub), winget ve kullanıcının başlattığı bağlantı testidir (ping, varsayılan 1.1.1.1). Telemetri yok.
 
 ## Aşamalar
 

@@ -4778,7 +4778,7 @@ dependencies = [
 
 [[package]]
 name = "trust-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -4797,7 +4797,7 @@ dependencies = [
 
 [[package]]
 name = "trust-pc-manager"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "serde_json",

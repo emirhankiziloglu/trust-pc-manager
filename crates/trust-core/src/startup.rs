@@ -233,6 +233,7 @@ pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
     if !path.extension()?.eq_ignore_ascii_case("lnk") {
         return None;
     }
+    crate::util::com();
     unsafe {
         let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         let read = || -> windows::core::Result<String> {

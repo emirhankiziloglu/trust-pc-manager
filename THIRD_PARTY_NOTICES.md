@@ -27,3 +27,5 @@ SOFTWARE.
 ```
 
 Design ideas (no code copied): mrelph/WinMole (MIT), qarmin/czkawka core (MIT), HuhDept/WinRust (MIT OR Apache-2.0).
+
+Game booster: written independently, no code copied. The "1% low" figure follows the definition of CapFrameX (MIT, Copyright (c) 2018-2026 DevTechProfile). Recordings of PresentMon (MIT, Copyright (C) 2017-2024 Intel Corporation) and CapFrameX can be imported; neither program is included. All projects that were studied, with their licences: GAME_BOOSTER_RESEARCH.md.

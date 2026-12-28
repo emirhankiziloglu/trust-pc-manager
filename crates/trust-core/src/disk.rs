@@ -121,7 +121,13 @@ impl Walker<'_> {
         let files = self.files.fetch_add(dir.files, Ordering::Relaxed) + dir.files;
         let bytes = self.bytes.fetch_add(dir.size, Ordering::Relaxed) + dir.size;
         if files / 5000 != (files - dir.files) / 5000 {
-            self.ctx.report(Progress { percent: None, message: path.display().to_string(), items: files, bytes });
+            self.ctx.report(Progress {
+                percent: None,
+                message: path.display().to_string(),
+                items: files,
+                bytes,
+                ..Default::default()
+            });
         }
         dir.dirs = subs.into_par_iter().map(|(p, n)| self.walk(&p, n)).collect();
         for d in &dir.dirs {

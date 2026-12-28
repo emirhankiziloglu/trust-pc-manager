@@ -55,9 +55,17 @@ fn mode() -> Option<GUID> {
     type Get = unsafe extern "system" fn(*mut GUID) -> u32;
     unsafe {
         let lib = LoadLibraryExW(w!("powrprof.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-        let f: Get = std::mem::transmute(GetProcAddress(lib, s!("PowerGetEffectiveOverlayScheme"))?);
-        let mut g = GUID::zeroed();
-        (f(&mut g) == 0).then_some(g)
+        // The user's own choice; the effective mode can differ for a while, for example under battery saver.
+        [
+            s!("PowerGetActualOverlayScheme"),
+            s!("PowerGetEffectiveOverlayScheme"),
+        ]
+        .into_iter()
+        .find_map(|name| {
+            let f: Get = std::mem::transmute(GetProcAddress(lib, name)?);
+            let mut g = GUID::zeroed();
+            (f(&mut g) == 0).then_some(g)
+        })
     }
 }
 
@@ -75,22 +83,35 @@ fn set_mode(g: GUID) -> Result<()> {
     }
 }
 
-/// Changes the power mode and returns what was active before. A plan the user picked on purpose
-/// (High performance, a vendor plan) is left alone when performance is asked for.
-pub fn switch(to: Mode) -> Result<PowerState> {
-    let old_plan = plan()?;
-    let before = PowerState { plan: to_text(old_plan), mode: mode().map(to_text) };
-    match to {
-        Mode::BestPerformance if old_plan == BALANCED => set_mode(MODE_BEST)?,
-        Mode::BestPerformance => {}
-        Mode::BestEfficiency => {
-            set_plan(BALANCED)?;
-            set_mode(MODE_EFFICIENT)?;
-        }
-    }
-    Ok(before)
+/// The active plan, as text that can be stored.
+pub fn plan_id() -> Result<String> {
+    plan().map(to_text)
+}
+pub fn set_plan_id(id: &str) -> Result<()> {
+    set_plan(from_text(id)?)
+}
+/// The power mode the user chose. `None` when this Windows version has no such slider.
+pub fn mode_id() -> Option<String> {
+    mode().map(to_text)
+}
+pub fn set_mode_id(id: &str) -> Result<()> {
+    set_mode(from_text(id)?)
 }
 
+/// What has to change for `to`: a new plan and a new mode, each only when needed. A plan the user picked on purpose
+/// (High performance, a vendor plan) is left alone when performance is asked for.
+pub fn wanted(to: Mode) -> Result<(Option<String>, Option<String>)> {
+    let plan = plan()?;
+    Ok(match to {
+        Mode::BestPerformance => (None, (plan == BALANCED).then(|| to_text(MODE_BEST))),
+        Mode::BestEfficiency => (
+            (plan != BALANCED).then(|| to_text(BALANCED)),
+            Some(to_text(MODE_EFFICIENT)),
+        ),
+    })
+}
+
+/// For profiles that an older version switched on.
 pub fn restore(s: &PowerState) -> Result<()> {
     set_plan(from_text(&s.plan)?)?;
     match &s.mode {

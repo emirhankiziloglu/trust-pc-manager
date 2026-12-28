@@ -52,62 +52,46 @@ pub struct Sample {
     pub processes: usize,
 }
 
-struct Counters {
-    query: PDH_HQUERY,
-    gpu: Option<PDH_HCOUNTER>,
-    vram: Option<PDH_HCOUNTER>,
-    idle: Option<PDH_HCOUNTER>,
-    read: Option<PDH_HCOUNTER>,
-    write: Option<PDH_HCOUNTER>,
-}
+/// Performance counters of Windows.
+pub(crate) struct Pdh(PDH_HQUERY);
 
-// The query is only used behind `&mut Monitor`.
-unsafe impl Send for Counters {}
+// The query is only used behind `&mut` owners.
+unsafe impl Send for Pdh {}
 
-impl Drop for Counters {
+impl Drop for Pdh {
     fn drop(&mut self) {
-        unsafe { PdhCloseQuery(self.query) };
+        unsafe { PdhCloseQuery(self.0) };
     }
 }
 
-impl Counters {
-    fn new() -> Option<Self> {
-        unsafe {
-            let mut query = PDH_HQUERY::default();
-            if PdhOpenQueryW(PCWSTR::null(), 0, &mut query) != 0 {
-                return None;
-            }
-            // English names work on every Windows language.
-            let add = |path: &str| {
-                let mut c = PDH_HCOUNTER::default();
-                (PdhAddEnglishCounterW(query, PCWSTR(wide(path).as_ptr()), 0, &mut c) == 0).then_some(c)
-            };
-            let me = Self {
-                gpu: add(r"\GPU Engine(*)\Utilization Percentage"),
-                vram: add(r"\GPU Adapter Memory(*)\Dedicated Usage"),
-                idle: add(r"\PhysicalDisk(_Total)\% Idle Time"),
-                read: add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec"),
-                write: add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec"),
-                query,
-            };
-            PdhCollectQueryData(query);
-            Some(me)
-        }
+impl Pdh {
+    pub fn new() -> Option<Self> {
+        let mut query = PDH_HQUERY::default();
+        (unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) } == 0).then_some(Self(query))
     }
 
-    fn collect(&self) -> bool {
-        unsafe { PdhCollectQueryData(self.query) == 0 }
+    /// English names work on every Windows language.
+    pub fn add(&self, path: &str) -> Option<PDH_HCOUNTER> {
+        let mut c = PDH_HCOUNTER::default();
+        (unsafe { PdhAddEnglishCounterW(self.0, PCWSTR(wide(path).as_ptr()), 0, &mut c) } == 0)
+            .then_some(c)
     }
 
-    fn one(&self, c: Option<PDH_HCOUNTER>) -> Option<f64> {
+    pub fn collect(&self) -> bool {
+        unsafe { PdhCollectQueryData(self.0) == 0 }
+    }
+
+    pub fn one(&self, c: Option<PDH_HCOUNTER>) -> Option<f64> {
         unsafe {
             let mut v = PDH_FMT_COUNTERVALUE::default();
-            (PdhGetFormattedCounterValue(c?, PDH_FMT_DOUBLE, None, &mut v) == 0 && v.CStatus == 0)
+            // PDH_FMT_NOCAP100: a boosting processor runs above 100 % of its base clock.
+            let kind = PDH_FMT(PDH_FMT_DOUBLE.0 | 0x8000);
+            (PdhGetFormattedCounterValue(c?, kind, None, &mut v) == 0 && v.CStatus == 0)
                 .then_some(v.Anonymous.doubleValue)
         }
     }
 
-    fn many(&self, c: Option<PDH_HCOUNTER>) -> Vec<(String, f64)> {
+    pub fn many(&self, c: Option<PDH_HCOUNTER>) -> Vec<(String, f64)> {
         unsafe {
             let Some(c) = c else { return vec![] };
             let (mut size, mut count) = (0, 0);
@@ -128,13 +112,40 @@ impl Counters {
     }
 }
 
-struct Adapter {
-    name: String,
-    luid: String,
-    vram: u64,
+struct Counters {
+    pdh: Pdh,
+    gpu: Option<PDH_HCOUNTER>,
+    vram: Option<PDH_HCOUNTER>,
+    idle: Option<PDH_HCOUNTER>,
+    read: Option<PDH_HCOUNTER>,
+    write: Option<PDH_HCOUNTER>,
 }
 
-fn adapters() -> Vec<Adapter> {
+unsafe impl Send for Counters {}
+
+impl Counters {
+    fn new() -> Option<Self> {
+        let pdh = Pdh::new()?;
+        let me = Self {
+            gpu: pdh.add(r"\GPU Engine(*)\Utilization Percentage"),
+            vram: pdh.add(r"\GPU Adapter Memory(*)\Dedicated Usage"),
+            idle: pdh.add(r"\PhysicalDisk(_Total)\% Idle Time"),
+            read: pdh.add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec"),
+            write: pdh.add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec"),
+            pdh,
+        };
+        me.pdh.collect();
+        Some(me)
+    }
+}
+
+pub(crate) struct Adapter {
+    pub name: String,
+    pub luid: String,
+    pub vram: u64,
+}
+
+pub(crate) fn adapters() -> Vec<Adapter> {
     let mut out: Vec<Adapter> = vec![];
     unsafe {
         let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else { return out };
@@ -154,7 +165,7 @@ fn adapters() -> Vec<Adapter> {
 }
 
 /// Load per adapter the way Task Manager shows it: sum per engine, then the busiest engine.
-fn gpu_usage(items: &[(String, f64)], luid: &str) -> Option<f64> {
+pub(crate) fn gpu_usage(items: &[(String, f64)], luid: &str) -> Option<f64> {
     let mut engines: HashMap<&str, f64> = HashMap::new();
     for (name, v) in items {
         let lower = name.to_lowercase();
@@ -171,8 +182,12 @@ fn gpu_usage(items: &[(String, f64)], luid: &str) -> Option<f64> {
 /// Processor time since start as (idle, total), added up over all cores.
 ///
 /// sysinfo is not used for this: when it cannot read its idle counter it reports 100 % load.
-fn cpu_times() -> Option<(u64, u64)> {
-    let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+pub(crate) fn cpu_times() -> Option<(u64, u64)> {
+    let (mut idle, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
     unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
     let n = |t: FILETIME| (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64;
     // Kernel time already contains the idle time.
@@ -180,7 +195,7 @@ fn cpu_times() -> Option<(u64, u64)> {
 }
 
 /// Load between two readings. Empty when no time has passed.
-fn cpu_load(before: (u64, u64), now: (u64, u64)) -> Option<f64> {
+pub(crate) fn cpu_load(before: (u64, u64), now: (u64, u64)) -> Option<f64> {
     let total = now.1.checked_sub(before.1).filter(|t| *t > 0)? as f64;
     let idle = now.0.checked_sub(before.0)? as f64;
     Some((100.0 * (1.0 - idle / total)).clamp(0.0, 100.0))
@@ -238,9 +253,9 @@ impl Monitor {
         self.nets.refresh(true);
         let secs = self.last.elapsed().as_secs_f64().max(0.05);
         self.last = Instant::now();
-        let c = self.counters.as_ref().filter(|c| c.collect());
-        let engines = c.map(|c| c.many(c.gpu)).unwrap_or_default();
-        let vram = c.map(|c| c.many(c.vram)).unwrap_or_default();
+        let c = self.counters.as_ref().filter(|c| c.pdh.collect());
+        let engines = c.map(|c| c.pdh.many(c.gpu)).unwrap_or_default();
+        let vram = c.map(|c| c.pdh.many(c.vram)).unwrap_or_default();
         let cpus = self.sys.cpus();
         Sample {
             cpu_name: cpus.first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
@@ -260,9 +275,11 @@ impl Monitor {
                     usage: gpu_usage(&engines, &a.luid),
                 })
                 .collect(),
-            disk_active: c.and_then(|c| c.one(c.idle)).map(|v| (100.0 - v).clamp(0.0, 100.0)),
-            disk_read: c.and_then(|c| c.one(c.read)),
-            disk_write: c.and_then(|c| c.one(c.write)),
+            disk_active: c
+                .and_then(|c| c.pdh.one(c.idle))
+                .map(|v| (100.0 - v).clamp(0.0, 100.0)),
+            disk_read: c.and_then(|c| c.pdh.one(c.read)),
+            disk_write: c.and_then(|c| c.pdh.one(c.write)),
             net_down: self.nets.values().map(|n| n.received()).sum::<u64>() as f64 / secs,
             net_up: self.nets.values().map(|n| n.transmitted()).sum::<u64>() as f64 / secs,
             volumes: volumes(&self.disks),
@@ -336,7 +353,7 @@ pub fn memory() -> (u64, u64) {
 }
 
 /// Ending one of these takes Windows down or signs the user out.
-fn is_critical(pid: u32, name: &str) -> bool {
+pub fn is_critical(pid: u32, name: &str) -> bool {
     const CRITICAL: &[&str] = &[
         "system", "registry", "memory compression", "secure system", "smss.exe", "csrss.exe", "wininit.exe",
         "winlogon.exe", "services.exe", "lsass.exe", "lsaiso.exe", "svchost.exe", "fontdrvhost.exe", "dwm.exe",
@@ -358,29 +375,57 @@ pub fn end_process(pid: u32, started: u64) -> Result<String> {
     if p.kill() { Ok(name) } else { Err(Error::NeedsAdmin) }
 }
 
+/// Whether this very program file runs right now.
+pub fn is_running(exe: &std::path::Path) -> bool {
+    let want = exe.to_string_lossy().to_lowercase();
+    let mut s = System::new();
+    s.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    s.processes().values().any(|p| {
+        p.exe()
+            .is_some_and(|e| e.to_string_lossy().to_lowercase() == want)
+    })
+}
+
+/// Program files behind these names that run right now and may be closed.
+pub fn find_programs(names: &[String]) -> Vec<PathBuf> {
+    if names.is_empty() {
+        return vec![];
+    }
+    let mut v: Vec<PathBuf> = closable(names).into_iter().map(|t| t.1).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn closable(names: &[String]) -> Vec<(u32, PathBuf)> {
+    let wanted: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
+    let mut s = System::new();
+    s.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    s.processes()
+        .values()
+        .filter(|p| {
+            let n = p.name().to_string_lossy().to_lowercase();
+            wanted.contains(&n) && !is_critical(p.pid().as_u32(), &n) && n != "explorer.exe"
+        })
+        .filter_map(|p| Some((p.pid().as_u32(), p.exe()?.to_path_buf())))
+        .collect()
+}
+
 /// Asks programs to close, like clicking X. Unsaved work can still hold them open; nothing is killed.
 /// Returns the programs that really closed.
 pub fn close_programs(names: &[String]) -> Vec<PathBuf> {
     if names.is_empty() {
         return vec![];
     }
-    let wanted: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
-    let find = || {
-        let mut s = System::new();
-        s.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
-        );
-        s.processes()
-            .values()
-            .filter(|p| {
-                let n = p.name().to_string_lossy().to_lowercase();
-                wanted.contains(&n) && !is_critical(p.pid().as_u32(), &n) && n != "explorer.exe"
-            })
-            .filter_map(|p| Some((p.pid().as_u32(), p.exe()?.to_path_buf())))
-            .collect::<Vec<_>>()
-    };
+    let find = || closable(names);
     let mut targets = find();
     if targets.is_empty() {
         return vec![];

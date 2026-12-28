@@ -27,9 +27,9 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_updater::UpdaterExt;
 use zeroize::Zeroizing;
 
-use crate::{State, jobs, passwords, screenshot, shortcuts, tray};
+use crate::{State, automation, booster, jobs, passwords, screenshot, shortcuts, tray};
 
-fn settings_of(app: &AppHandle) -> Settings {
+pub fn settings_of(app: &AppHandle) -> Settings {
     app.state::<State>().settings.lock().unwrap().clone()
 }
 fn guard_of(app: &AppHandle) -> Guard {
@@ -37,8 +37,12 @@ fn guard_of(app: &AppHandle) -> Guard {
 }
 
 /// Short blocking calls: own thread, no progress.
-async fn off_thread<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    tauri::async_runtime::spawn_blocking(f).await.unwrap_or_else(|e| Err(Error::Command(e.to_string())))
+pub async fn off_thread<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .unwrap_or_else(|e| Err(Error::Command(e.to_string())))
 }
 
 #[derive(Serialize)]
@@ -83,6 +87,12 @@ async fn settings_set(app: AppHandle, settings: Settings) -> Result<Settings> {
         new.schedule.rules.retain(|r| allowed.contains(&r.as_str()));
         new.protected.retain(|p| p.is_absolute());
         new.start_with_windows &= new.tray;
+        new.booster.manual.retain(|m| {
+            m.exe.is_absolute()
+                && m.exe
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+        });
         new.screenshots.folder = new.screenshots.folder.filter(|f| f.is_absolute());
         if new.schedule != old.schedule {
             schedule::sync(&new.schedule, &crate::exe())?;
@@ -93,6 +103,9 @@ async fn settings_set(app: AppHandle, settings: Settings) -> Result<Settings> {
         shortcuts::change(&handle, &old, &new)?;
         settings::save(&new)?;
         *handle.state::<State>().settings.lock().unwrap() = new.clone();
+        if (&new.automation, &new.booster) != (&old.automation, &old.booster) {
+            automation::refresh();
+        }
         Ok((new.tray != old.tray || new.language != old.language, new))
     })
     .await?;
@@ -345,6 +358,8 @@ fn open_page(page: String) -> Result<()> {
         "storage" => "ms-settings:storagesense",
         "recycle_bin" => "shell:RecycleBinFolder",
         "system_protection" => "ms-settings:about",
+        "game_mode" => "ms-settings:gaming-gamemode",
+        "display" => "ms-settings:display",
         "keyboard" => "ms-settings:easeofaccess-keyboard",
         "project" => "https://github.com/emirhankiziloglu/trust-pc-manager",
         _ => return Err(Error::Invalid(page)),
@@ -375,6 +390,7 @@ async fn profile_get() -> Result<Option<GamingState>> {
 async fn profile_set(app: AppHandle, profile: Profile) -> Result<Option<GamingState>> {
     jobs::run(app, "profile", move |app, _| {
         ops::set_profile(profile, &settings_of(app), false)?;
+        automation::refresh();
         Ok(gaming::active())
     })
     .await
@@ -542,11 +558,85 @@ async fn self_update_install(app: AppHandle) -> Result<()> {
 
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        app_info, settings_set, cancel, rules, smart_scan, junk_scan, clean, startup_list, startup_icons, startup_set,
-        services_list, services_icons, service_start, service_run, monitor_sample, processes, process_end, volumes, apps_list, apps_icons, apps_icons_by_name,
-        app_uninstall, leftovers_remove, disk_analyze, disk_view, disk_recycle, dupes_find, dupes_remove, dev_scan, dev_remove, reveal,
-        open_page, tweaks_list, tweaks_apply, tweak_revert, profile_get, profile_set, repair_run, updates_list,
-        update_app, passwords_list, password_secret, password_save, password_remove, shortcut_record, shot_info, shot_take, shot_scene, shot_pixels,
-        shot_ready, shot_close, shot_copy_text, shot_finish, history_list, history_undo, history_clear, restore_point, self_update_check, self_update_install
+        app_info,
+        settings_set,
+        cancel,
+        rules,
+        smart_scan,
+        junk_scan,
+        clean,
+        startup_list,
+        startup_icons,
+        startup_set,
+        services_list,
+        services_icons,
+        service_start,
+        service_run,
+        monitor_sample,
+        processes,
+        process_end,
+        volumes,
+        apps_list,
+        apps_icons,
+        apps_icons_by_name,
+        app_uninstall,
+        leftovers_remove,
+        disk_analyze,
+        disk_view,
+        disk_recycle,
+        dupes_find,
+        dupes_remove,
+        dev_scan,
+        dev_remove,
+        reveal,
+        open_page,
+        tweaks_list,
+        tweaks_apply,
+        tweak_revert,
+        profile_get,
+        profile_set,
+        repair_run,
+        updates_list,
+        update_app,
+        passwords_list,
+        password_secret,
+        password_save,
+        password_remove,
+        shortcut_record,
+        shot_info,
+        shot_take,
+        shot_scene,
+        shot_pixels,
+        shot_ready,
+        shot_close,
+        shot_copy_text,
+        shot_finish,
+        history_list,
+        history_undo,
+        history_clear,
+        restore_point,
+        self_update_check,
+        self_update_install,
+        booster::booster_live,
+        booster::booster_status,
+        booster::booster_games,
+        booster::booster_pictures,
+        booster::booster_programs,
+        booster::file_icons,
+        booster::booster_plan,
+        booster::booster_start,
+        booster::booster_restore,
+        booster::booster_allow,
+        booster::booster_helper,
+        booster::bench_start,
+        booster::bench_stop,
+        booster::sessions_list,
+        booster::session_get,
+        booster::sessions_remove,
+        booster::sessions_export,
+        booster::session_import,
+        booster::booster_advice,
+        booster::booster_devices,
+        booster::ping_run
     ]
 }

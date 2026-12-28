@@ -3,9 +3,10 @@
 use serde::Serialize;
 use std::path::PathBuf;
 
+use crate::changes::Restored;
 use crate::cleaner::{self, CleanOptions, CleanReport};
 use crate::elevate::{self, Op, Reply};
-use crate::gaming::{self, Profile};
+use crate::gaming::{self, Boost, Profile};
 use crate::journal::{Entry, Journal, Kind, Status, Undo};
 use crate::privacy::{self, Before};
 use crate::repair::{RepairReport, Tool};
@@ -301,21 +302,53 @@ pub fn upgrade_app(id: &str, name: &str, ctx: &Ctx) -> Result<()> {
 }
 
 pub fn set_profile(profile: Profile, s: &Settings, automatic: bool) -> Result<()> {
-    let name = serde_json::to_value(profile)?.as_str().unwrap_or_default().to_string();
-    match gaming::activate(profile, &s.gaming, automatic)? {
-        Some(state) => {
-            let how = if automatic { "automatic" } else { "manual" };
-            log(Entry::new(Kind::Gaming, name).detail(vec![how.into()]).undo(Undo::Gaming { state }))?;
-        }
-        None => {
-            // The profile is over, so its "undo" has nothing left to put back.
-            let j = Journal::default();
-            for e in j.list().iter().filter(|e| matches!(e.undo, Some(Undo::Gaming { .. }))) {
-                j.mark_undone(&e.id)?;
-            }
-        }
+    set_boost(profile, &s.boost(None).unwrap_or_default(), automatic)
+}
+
+pub fn set_boost(profile: Profile, boost: &Boost, automatic: bool) -> Result<()> {
+    let name = serde_json::to_value(profile)?
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let ended = gaming::activate(profile, boost, automatic)?;
+    let Some(state) = ended else {
+        return forget_profiles();
+    };
+    let how = if automatic { "automatic" } else { "manual" };
+    let game = state.game.iter().map(|g| g.name.clone());
+    let detail = std::iter::once(how.into())
+        .chain(game)
+        .chain(state.notes.clone())
+        .collect();
+    log(Entry::new(Kind::Gaming, name)
+        .detail(detail)
+        .undo(Undo::Gaming { state }))
+    .map(|_| ())
+}
+
+/// The profile is over, so its "undo" has nothing left to put back.
+fn forget_profiles() -> Result<()> {
+    let j = Journal::default();
+    for e in j
+        .list()
+        .iter()
+        .filter(|e| matches!(e.undo, Some(Undo::Gaming { .. })))
+    {
+        j.mark_undone(&e.id)?;
     }
     Ok(())
+}
+
+/// The emergency button: ends whatever is active and tries again what failed before.
+pub fn restore_everything() -> Result<Restored> {
+    let out = match gaming::deactivate() {
+        Err(Error::NotFound(_)) => Restored::default(),
+        r => r?,
+    };
+    if out.failed.is_empty() {
+        forget_profiles()?;
+    }
+    Ok(out)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -349,7 +382,12 @@ pub fn undo(id: &str) -> Result<UndoReport> {
         }
         Undo::Privacy { id, before } => put_back_tweak(&id, &before)?,
         Undo::Gaming { .. } => {
-            gaming::deactivate()?;
+            failed.extend(
+                gaming::deactivate()?
+                    .failed
+                    .into_iter()
+                    .map(|(what, why)| format!("{what}: {why}")),
+            );
         }
     }
     j.mark_undone(id)?;

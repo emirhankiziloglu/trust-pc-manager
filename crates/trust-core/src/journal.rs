@@ -219,6 +219,14 @@ mod tests {
                     power: Some(crate::power::tests::sample()),
                     values: vec![Snapshot { hive: Hive::Hkcu, path: "p".into(), name: "n".into(), value: Some(raw) }],
                     closed: vec!["C:\\a.exe".into()],
+                    preset: Default::default(),
+                    game: None,
+                    changes: vec![crate::changes::Change::Closed {
+                        exe: "C:\\a.exe".into(),
+                    }],
+                    owner: None,
+                    over: false,
+                    notes: vec![],
                 },
             },
         ];

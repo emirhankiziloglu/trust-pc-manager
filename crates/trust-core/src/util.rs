@@ -15,6 +15,9 @@ pub struct Progress {
     pub message: String,
     pub items: u64,
     pub bytes: u64,
+    /// What the frame counter in the helper saw. Not for the UI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frames: Option<crate::frames::Batch>,
 }
 
 type Sink = dyn Fn(Progress) + Send + Sync;
@@ -104,6 +107,35 @@ pub fn system_root() -> PathBuf {
 /// Full path of a System32 tool, so a planted exe in the current folder is never started.
 pub fn system32(exe: &str) -> PathBuf {
     system_root().join("System32").join(exe)
+}
+
+/// Whether `path` lies in `dir` or deeper. By text: Windows paths ignore case, and nothing has to exist.
+pub fn is_below(path: &Path, dir: &Path) -> bool {
+    let mut p = path.components();
+    dir.components().all(|d| {
+        p.next()
+            .is_some_and(|c| c.as_os_str().eq_ignore_ascii_case(d.as_os_str()))
+    }) && p.next().is_some()
+}
+
+/// COM for every thread, for as long as the program runs. Opening and closing it around each call is not safe here:
+/// the last thread to close it takes it away from a Windows component that another thread is just loading.
+pub fn com() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() };
+    });
+}
+
+/// (used, total) in bytes, without the cost of a full system reading.
+pub fn memory_status() -> (u64, u64) {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut m = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    let _ = unsafe { GlobalMemoryStatusEx(&mut m) };
+    (m.ullTotalPhys - m.ullAvailPhys, m.ullTotalPhys)
 }
 
 /// Where settings, history and backups live.

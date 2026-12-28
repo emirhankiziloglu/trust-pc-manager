@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::System::Com::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 use windows::core::PCWSTR;
@@ -37,6 +36,33 @@ pub fn for_names(names: &[String]) -> HashMap<String, String> {
             let uri = apps.iter().filter(|a| same_name(n, &a.name)).find_map(|a| data_uri(&of_app(a)?))?;
             Some((n.clone(), uri))
         })
+        .collect()
+}
+
+/// Cover from the local cache of Steam, otherwise the icon of the game's program. Nothing is downloaded.
+pub fn for_games(games: &[crate::library::Game]) -> HashMap<String, String> {
+    let covers = crate::library::covers(games);
+    games
+        .par_iter()
+        .filter_map(|g| {
+            let uri = match covers.get(&g.id) {
+                Some(jpg) => format!(
+                    "data:image/jpeg;base64,{}",
+                    base64::engine::general_purpose::STANDARD.encode(jpg)
+                ),
+                None => data_uri(&extract(&crate::library::main_exe(g)?, 0)?)?,
+            };
+            Some((g.id.clone(), uri))
+        })
+        .collect()
+}
+
+/// Icon per program file.
+pub fn for_files(paths: &[PathBuf]) -> HashMap<PathBuf, String> {
+    paths
+        .par_iter()
+        .filter(|p| is_local(p))
+        .filter_map(|p| Some((p.clone(), data_uri(&extract(p, 0)?)?)))
         .collect()
 }
 
@@ -258,10 +284,10 @@ fn store(app: &App) -> Option<Image> {
 
 /// The shell draws a Store app's logo on its own background colour, as in the Start menu.
 fn store_logo(package: &windows::ApplicationModel::Package) -> Option<Image> {
+    crate::util::com();
     let entry = package.GetAppListEntries().ok()?.into_iter().next()?;
     let item = wide(format!(r"shell:AppsFolder\{}", entry.AppUserModelId().ok()?));
     unsafe {
-        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
         let draw = || -> windows::core::Result<Option<Image>> {
             let factory: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(item.as_ptr()), None)?;
             let bitmap = factory.GetImage(SIZE { cx: SIDE as i32, cy: SIDE as i32 }, SIIGBF_ICONONLY)?;
@@ -270,9 +296,6 @@ fn store_logo(package: &windows::ApplicationModel::Package) -> Option<Image> {
             Ok(image)
         };
         let mut image = draw().ok().flatten();
-        if init.is_ok() {
-            CoUninitialize();
-        }
         // The shell multiplies colour by alpha, PNG does not.
         for p in image.iter_mut().flat_map(|i| i.rgba.as_chunks_mut::<4>().0) {
             let a = u32::from(p[3]);

@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod automation;
+mod booster;
 mod commands;
 mod jobs;
 mod passwords;
@@ -41,9 +42,7 @@ pub fn exe() -> PathBuf {
 fn cleanup() {
     let _ = schedule::sync(&settings::Schedule { enabled: false, ..Default::default() }, &exe());
     let _ = commands::set_autostart(false);
-    if gaming::active().is_some() {
-        let _ = gaming::deactivate();
-    }
+    let _ = ops::restore_everything();
 }
 
 /// The app was called Pakla Cleaner before. Its settings and undo history are taken over once; the old files stay.
@@ -78,9 +77,19 @@ fn main() {
         }
         Some("--maintenance") => std::process::exit(if ops::scheduled_run().is_ok() { 0 } else { 1 }),
         Some("--cleanup") => return cleanup(),
+        Some("--watchdog") => {
+            let ok = args
+                .get(1)
+                .and_then(|p| p.parse().ok())
+                .is_some_and(|p| gaming::watchdog(p).is_ok());
+            std::process::exit(if ok { 0 } else { 1 });
+        }
         _ => {}
     }
     adopt_old_data();
+    // Puts back what a killed copy or a power cut left behind. Leaves a living copy alone.
+    let _ = gaming::app_ended();
+    gaming::use_watchdog();
     let hidden = args.iter().any(|a| a == "--tray");
 
     tauri::Builder::default()
@@ -124,11 +133,8 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("the app could not start")
         .run(|_, event| {
-            // Nobody would end an automatic profile once we are gone.
-            if let RunEvent::Exit = event
-                && gaming::active().is_some_and(|s| s.automatic)
-            {
-                let _ = ops::set_profile(gaming::Profile::Balanced, &settings::load(), true);
+            if let RunEvent::Exit = event {
+                automation::quit();
             }
         });
 }

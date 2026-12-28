@@ -57,8 +57,18 @@ fn collect(dir: &Path, min: u64, guard: &Guard, ctx: &Ctx, count: &AtomicU64) ->
         }
     }
     let n = count.fetch_add(out.len() as u64, Ordering::Relaxed);
-    ctx.report(Progress { percent: None, message: dir.display().to_string(), items: n, bytes: 0 });
-    out.extend(subs.into_par_iter().flat_map_iter(|d| collect(&d, min, guard, ctx, count)).collect::<Vec<_>>());
+    ctx.report(Progress {
+        percent: None,
+        message: dir.display().to_string(),
+        items: n,
+        bytes: 0,
+        ..Default::default()
+    });
+    out.extend(
+        subs.into_par_iter()
+            .flat_map_iter(|d| collect(&d, min, guard, ctx, count))
+            .collect::<Vec<_>>(),
+    );
     out
 }
 
@@ -87,6 +97,7 @@ fn full_hash(p: &Path, ctx: &Ctx, done: &AtomicU64, total: u64) -> Option<blake3
             message: p.display().to_string(),
             items: 0,
             bytes: d,
+            ..Default::default()
         });
     }
 }

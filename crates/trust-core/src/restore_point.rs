@@ -21,9 +21,8 @@ pub fn create(description: &str) -> Result<()> {
     info.szDescription = text;
     let mut status = STATEMGRSTATUS::default();
     unsafe {
-        use windows::Win32::System::Com::*;
         // The restore service calls back into this process over COM.
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        crate::util::com();
         let lib = LoadLibraryExW(w!("srclient.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32)?;
         let f = GetProcAddress(lib, s!("SRSetRestorePointW")).ok_or_else(|| Error::NotFound("System Restore".into()))?;
         let set: Set = std::mem::transmute(f);

@@ -9,8 +9,8 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Storage::FileSystem::*;
@@ -25,7 +25,10 @@ use crate::repair::{RepairReport, Tool};
 use crate::safety::Guard;
 use crate::services::StartType;
 use crate::util::{Progress, is_elevated, now_ms, wide};
-use crate::{Ctx, Error, Result, cleaner, leftovers, privacy, repair, restore_point, services, startup};
+use crate::{
+    Ctx, Error, Result, cleaner, frames, leftovers, privacy, repair, restore_point, services,
+    startup,
+};
 
 /// Everything the helper can do. There is no "run this command" and no "write this value".
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,7 +43,17 @@ pub enum Op {
     Leftovers { paths: Vec<PathBuf>, protected: Vec<PathBuf> },
     Repair { tool: Tool },
     RestorePoint,
-    Batch { ops: Vec<Op> },
+    /// Counts frames and network traffic until it is cancelled or the app is gone.
+    Trace {
+        network: bool,
+    },
+    /// Lets the calling user count frames without administrator rights from the next sign-in on, or no longer.
+    AllowTracing {
+        on: bool,
+    },
+    Batch {
+        ops: Vec<Op>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +93,22 @@ impl Op {
             }
             Op::Repair { tool } => repair::run(*tool, ctx).map(Reply::Repair),
             Op::RestorePoint => restore_point::create("TRust PC Manager").map(|_| Reply::Done),
+            Op::Trace { network } => {
+                let t = frames::Tracer::start(*network)?;
+                while !ctx.cancelled() {
+                    std::thread::sleep(Duration::from_millis(500));
+                    ctx.report(Progress {
+                        frames: Some(t.take()),
+                        ..Default::default()
+                    });
+                }
+                Ok(Reply::Done)
+            }
+            Op::AllowTracing { on } => {
+                let own = || frames::sid_of(unsafe { GetCurrentProcess() });
+                frames::set_member(&CALLER.get().cloned().map_or_else(own, Ok)?, *on)
+                    .map(|_| Reply::Done)
+            }
             Op::Batch { ops } => Ok(Reply::Batch(
                 ops.iter()
                     .map(|o| match o {
@@ -91,6 +120,9 @@ impl Op {
         }
     }
 }
+
+/// Who asked, as seen by the helper. It may run as another user when an administrator typed a password.
+static CALLER: OnceLock<Vec<u8>> = OnceLock::new();
 
 /// Runs with administrator rights: directly when we have them, otherwise through the helper.
 pub fn run(op: &Op, ctx: &Ctx) -> Result<Reply> {
@@ -219,8 +251,16 @@ fn check_server(pipe: &File) -> Result<()> {
         let mut len = buf.len() as u32;
         QueryFullProcessImageNameW(p.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)?;
         let theirs = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
-        let same = std::fs::canonicalize(theirs)? == std::fs::canonicalize(std::env::current_exe()?)?;
-        if same { Ok(()) } else { Err(Error::Blocked("unknown caller".into())) }
+        let same =
+            std::fs::canonicalize(theirs)? == std::fs::canonicalize(std::env::current_exe()?)?;
+        if same {
+            let _ = CALLER.set(frames::sid_of(p.0)?);
+        }
+        if same {
+            Ok(())
+        } else {
+            Err(Error::Blocked("unknown caller".into()))
+        }
     }
 }
 
@@ -248,7 +288,7 @@ pub fn helper_main(base: &str) -> Result<()> {
     let last = std::sync::Mutex::new(std::time::Instant::now() - Duration::from_secs(1));
     let ctx = Ctx::new(cancel, move |p| {
         let mut last = last.lock().unwrap();
-        if last.elapsed() > Duration::from_millis(60) {
+        if p.frames.is_some() || last.elapsed() > Duration::from_millis(60) {
             *last = std::time::Instant::now();
             send(&sink, &Message::Progress(p));
         }

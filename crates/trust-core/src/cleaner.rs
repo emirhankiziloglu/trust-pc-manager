@@ -255,6 +255,7 @@ pub fn scan(ids: &[String], guard: &Guard, ctx: &Ctx) -> Result<Scan> {
                 message: rule.id.clone(),
                 items: items.fetch_add(rep.files, Ordering::Relaxed) + rep.files,
                 bytes: bytes.fetch_add(rep.bytes, Ordering::Relaxed) + rep.bytes,
+                ..Default::default()
             });
             Ok(rep)
         })
@@ -303,7 +304,13 @@ pub fn clean(ids: &[String], opt: &CleanOptions, guard: &Guard, ctx: &Ctx) -> Re
         }
         let (files, bytes) = (total.files, total.bytes);
         let result = run_rule(rule, opt, guard, ctx, &mut |f, b| {
-            ctx.report(Progress { percent: None, message: rule.id.clone(), items: files + f, bytes: bytes + b })
+            ctx.report(Progress {
+                percent: None,
+                message: rule.id.clone(),
+                items: files + f,
+                bytes: bytes + b,
+                ..Default::default()
+            })
         });
         match result {
             Ok(r) => total.merge(r),
