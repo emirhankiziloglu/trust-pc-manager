@@ -163,7 +163,7 @@ impl Mean {
         }
     }
     fn get(&self) -> Option<f32> {
-        (self.1 > 0).then(|| (self.0 / self.1 as f64) as f32)
+        (self.1 > 0).then_some((self.0 / self.1 as f64) as f32)
     }
 }
 

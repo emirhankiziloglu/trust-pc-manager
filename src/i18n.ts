@@ -887,6 +887,8 @@ const texts = {
   'shot.note': ['Görüntüler bu bilgisayarda kalır, internete yüklenmez. Metin okuma da Windows’un kendi özelliğiyle burada yapılır.', 'Pictures stay on this PC and are never uploaded. Reading text also happens here, with the reader built into Windows.'],
   'shot.hint': ['Sürükle: alan seç · Tıkla: pencereyi seç · Esc: çık', 'Drag: pick an area · Click: pick the window · Esc: leave'],
   'shot.color': ['C: rengi kopyala', 'C: copy colour'],
+  'shot.tools': ['Çizim araçları', 'Drawing tools'],
+  'shot.style': ['Renk ve kalınlık', 'Colour and thickness'],
   'shot.colors': ['Renk', 'Colour'],
   'shot.pen': ['Kalem', 'Pen'],
   'shot.line': ['Çizgi', 'Line'],

@@ -49,13 +49,25 @@ export function straight(from: Point, to: Point, line: boolean): Point {
   return { x: from.x + (dx < 0 ? -side : side), y: from.y + (dy < 0 ? -side : side) };
 }
 
-/** Below the area, above it when there is no room, inside it when there is none there either. */
-export function barPlace(area: Rect, bar: Size, page: Size, gap = 8): Point {
-  const x = clamp(area.x + area.width - bar.width, gap, page.width - bar.width - gap);
-  const below = area.y + area.height + gap;
-  if (below + bar.height + gap <= page.height) return { x, y: below };
-  const above = area.y - gap - bar.height;
-  return { x, y: above >= gap ? above : Math.max(gap, area.y + area.height - bar.height - gap) };
+/**
+ * The upright bar stands right of the area and the flat one lies below it, both ending at the lower right corner.
+ * Without room there they go to the left and above, and last inside the area. They never cover each other.
+ */
+export function barPlaces(area: Rect, side: Size, bottom: Size, page: Size, gap = 8): { side: Point; bottom: Point } {
+  const [right, low] = [area.x + area.width, area.y + area.height];
+  const above = area.y - gap - bottom.height;
+  const flat = {
+    x: clamp(right - bottom.width, gap, page.width - bottom.width - gap),
+    y: low + bottom.height + 2 * gap <= page.height ? low + gap : above >= gap ? above : Math.max(gap, low - bottom.height - gap),
+  };
+  const fits = (p: Point) => p.x >= gap && p.y >= gap && p.x + side.width + gap <= page.width && p.y + side.height + gap <= page.height
+    && (p.x + side.width <= flat.x || p.x >= flat.x + bottom.width || p.y + side.height <= flat.y || p.y >= flat.y + bottom.height);
+  const y = clamp(low - side.height, gap, page.height - side.height - gap);
+  const places = [right + gap, area.x - gap - side.width, right - gap - side.width]
+    .flatMap((x) => [y, flat.y - gap - side.height, flat.y + bottom.height + gap].map((v) => ({ x, y: v })));
+  // A very small screen: beside the flat bar, wherever there is more room.
+  const last = { x: flat.x - gap - side.width >= 0 ? flat.x - gap - side.width : flat.x + bottom.width + gap, y };
+  return { side: places.find(fits) ?? last, bottom: flat };
 }
 
 export const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`;

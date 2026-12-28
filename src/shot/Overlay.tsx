@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from 'react';
 import { Box, ButtonBase, Divider, IconButton, Paper, Stack, Tooltip } from '@mui/material';
 import type { SvgIconComponent } from '@mui/icons-material';
 import ArrowIcon from '@mui/icons-material/ArrowOutwardRounded';
@@ -23,7 +23,7 @@ import { api } from '../api';
 import type { ShotAction, ShotScene } from '../api';
 import { translate } from '../i18n';
 import type { Key } from '../i18n';
-import { barPlace, between, draw, end, font, fontSize, handles, hex, inside, lineHeight, moved, resized, straight } from './draw';
+import { barPlaces, between, draw, end, font, fontSize, handles, hex, inside, lineHeight, moved, resized, straight } from './draw';
 import type { Handle, Point, Rect, Shape, Tool } from './draw';
 
 const tools: [Tool, SvgIconComponent][] = [
@@ -46,7 +46,8 @@ export function Overlay() {
   const picture = useRef<HTMLCanvasElement>(null);
   const marks = useRef<HTMLCanvasElement>(null);
   const loupe = useRef<HTMLCanvasElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
+  const sideBar = useRef<HTMLDivElement>(null);
+  const bottomBar = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const busy = useRef(false);
   const [scene, setScene] = useState<ShotScene | null>(null);
@@ -61,7 +62,8 @@ export function Overlay() {
   const [undone, setUndone] = useState<Shape[]>([]);
   const [current, setCurrent] = useState<Shape | null>(null);
   const [writing, setWriting] = useState<Shape | null>(null);
-  const [place, setPlace] = useState<Point | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [place, setPlace] = useState<{ side: Point; bottom: Point } | null>(null);
 
   const t = (k: Key) => translate(scene?.turkish === false ? 'en' : 'tr', k);
   /** Picture pixels per page pixel. */
@@ -70,7 +72,7 @@ export function Overlay() {
 
   const reset = () => {
     drag.current = null;
-    setArea(null); setTool(null); setShapes([]); setUndone([]); setCurrent(null); setWriting(null); setDragging(false);
+    setArea(null); setTool(null); setShapes([]); setUndone([]); setCurrent(null); setWriting(null); setDragging(false); setPalette(false);
   };
 
   useEffect(() => {
@@ -119,11 +121,11 @@ export function Overlay() {
   }, [scene, area, shapes, current]);
 
   useLayoutEffect(() => {
-    if (!area || !bar.current) return setPlace(null);
+    if (!area || !sideBar.current || !bottomBar.current) return setPlace(null);
+    const length = (e: HTMLElement) => ({ width: e.offsetWidth, height: e.offsetHeight });
     const css = { x: area.x / k, y: area.y / k, width: area.width / k, height: area.height / k };
-    const next = barPlace(css, { width: bar.current.offsetWidth, height: bar.current.offsetHeight }, page);
-    setPlace((old) => (old && old.x === next.x && old.y === next.y ? old : next));
-  }, [area, tool, page, k, dragging]);
+    setPlace(barPlaces(css, length(sideBar.current), length(bottomBar.current), page));
+  }, [area, page, k, dragging]);
 
   const near = !area || (dragging && drag.current?.kind !== 'draw' && drag.current?.kind !== 'move');
   const pixel = (p: Point) => {
@@ -185,6 +187,7 @@ export function Overlay() {
     if (e.button === 2) return area ? reset() : void api.shotClose();
     if (e.button !== 0) return;
     e.preventDefault(); // keeps the focus where it is
+    setPalette(false);
     const p = point(e);
     if (writing) return void settle();
     const handle = (e.target as HTMLElement).dataset.handle;
@@ -260,7 +263,8 @@ export function Overlay() {
       }
       const step = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
       const onButton = document.activeElement instanceof HTMLButtonElement;
-      if (key === 'escape') void api.shotClose();
+      if (key === 'escape' && palette) setPalette(false);
+      else if (key === 'escape') void api.shotClose();
       else if ((ctrl && key === 'c') || (key === 'enter' && !onButton)) void finish(scene.read ? 'text' : 'copy');
       else if (ctrl && key === 's') void finish('save');
       else if (ctrl && key === 't') void finish('text');
@@ -278,8 +282,8 @@ export function Overlay() {
 
   const css = (r: Rect) => ({ left: r.x / k, top: r.y / k, width: r.width / k, height: r.height / k });
   const lit = area ?? hovered;
-  const button = (title: string, Icon: SvgIconComponent, act: () => void, more: { on?: boolean; off?: boolean; main?: boolean } = {}): ReactNode => (
-    <Tooltip title={title} key={title}>
+  const button = (title: string, Icon: SvgIconComponent, act: () => void, more: { on?: boolean; off?: boolean; main?: boolean; side?: 'left' | 'right' } = {}): ReactNode => (
+    <Tooltip title={title} key={title} placement={more.side ?? 'bottom'}>
       <span>
         <IconButton
           size="small" aria-label={title} aria-pressed={more.on} disabled={more.off} onClick={act}
@@ -290,7 +294,10 @@ export function Overlay() {
       </span>
     </Tooltip>
   );
-  const line = <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />;
+  const bars = area && !scene?.read && !(dragging && drag.current?.kind !== 'draw');
+  /** Where the names and the colours of the upright bar open: towards the middle of the screen. */
+  const side = place && place.side.x < page.width / 2 ? 'right' : 'left';
+  const shown = (p?: Point): CSSProperties => ({ left: p?.x ?? 0, top: p?.y ?? 0, visibility: p ? 'visible' : 'hidden', pointerEvents: dragging ? 'none' : 'auto' });
   const text = writing && fontSize(writing.size);
 
   return (
@@ -303,23 +310,15 @@ export function Overlay() {
       <canvas ref={marks} className="screen" />
       {lit ? (
         <Box
-          sx={{ position: 'absolute', boxShadow: `0 0 0 99999px rgba(8,12,20,${area ? 0.5 : 0.35})`, outline: area ? '1px solid #fff' : '3px solid #4D94FF', outlineOffset: area ? 0 : '-3px', cursor: area ? (tool ? (tool === 'text' ? 'text' : 'crosshair') : 'move') : 'crosshair' }}
+          sx={{ position: 'absolute', boxShadow: `0 0 0 99999px rgba(8,12,20,${area ? 0.5 : 0.35})`, outline: area ? 'none' : '3px solid #4D94FF', outlineOffset: '-3px', cursor: area ? (tool ? (tool === 'text' ? 'text' : 'crosshair') : 'move') : 'crosshair' }}
           style={css(lit)}
         >
-          {area && !dragging && handles.map(([h, v], i) => (
-            <Box
-              key={i} data-handle={i}
-              sx={{
-                position: 'absolute', left: `${(h + 1) * 50}%`, top: `${(v + 1) * 50}%`, width: 18, height: 18, m: '-9px', cursor: `${cursors[`${h}${v}`]}-resize`,
-                '&::after': { content: '""', position: 'absolute', inset: 5, bgcolor: '#fff', border: '1px solid #0B57C9', borderRadius: '50%', pointerEvents: 'none' },
-              }}
-            />
-          ))}
+          {area && <Frame area={area} k={k} grips={!scene?.read} />}
         </Box>
       ) : <Box sx={{ position: 'absolute', inset: 0, bgcolor: 'rgba(8,12,20,.35)' }} />}
 
       {area && (
-        <Tag style={{ left: area.x / k, top: area.y / k > 30 ? area.y / k - 28 : area.y / k + 6, marginLeft: area.y / k > 30 ? 0 : 6 }}>{area.width} × {area.height}</Tag>
+        <Tag style={{ left: area.x / k, top: area.y / k > 30 ? area.y / k - 28 : area.y / k + 6, marginLeft: area.y / k > 30 ? 0 : 6, fontWeight: 700 }}>{area.width}x{area.height}</Tag>
       )}
 
       {near && at && scene && (
@@ -348,54 +347,89 @@ export function Overlay() {
         />
       )}
 
-      {area && !scene?.read && !(dragging && drag.current?.kind !== 'draw') && (
-        <Paper
-          ref={bar} data-bar role="toolbar" aria-label={t('nav.screenshot')} onPointerDown={(e) => e.stopPropagation()}
-          // A clicked button must not take the focus: Enter copies, and the text being written goes on.
-          onMouseDown={(e) => e.preventDefault()}
-          sx={{ position: 'absolute', p: 0.5, borderRadius: 3, border: 1, borderColor: 'divider', boxShadow: '0 6px 24px rgba(0,0,0,.35)', cursor: 'default', width: 'max-content' }}
-          style={{ left: place?.x ?? 0, top: place?.y ?? 0, visibility: place ? 'visible' : 'hidden', pointerEvents: dragging ? 'none' : 'auto' }}
-        >
+      {bars && (
+        <Paper ref={sideBar} {...toolbar} aria-orientation="vertical" aria-label={t('shot.tools')} style={shown(place?.side)}>
+          <Stack sx={{ alignItems: 'center', gap: 0.25 }}>
+            {tools.map(([id, Icon]) => button(t(`shot.${id}`), Icon, () => { settle(); setTool(tool === id ? null : id); setPalette(false); }, { on: tool === id, side }))}
+            <Tooltip title={t('shot.style')} placement={side}>
+              <IconButton size="small" aria-label={t('shot.style')} aria-expanded={palette} onClick={() => setPalette(!palette)} sx={{ borderRadius: 2 }}>
+                <Box sx={{ width: 20, height: 20, borderRadius: 1, border: '1px solid rgba(128,128,128,.6)' }} style={{ backgroundColor: color }} />
+              </IconButton>
+            </Tooltip>
+            <Divider flexItem sx={{ my: 0.5 }} />
+            {button(t('shot.undo'), UndoIcon, undo, { off: !shapes.length, side })}
+            {button(t('shot.redo'), RedoIcon, redo, { off: !undone.length, side })}
+          </Stack>
+          {palette && (
+            <Paper sx={{ ...bar, position: 'absolute', bottom: 0, p: 1, [side]: 'calc(100% + 8px)' }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 28px)', gap: 0.5 }}>
+                {colors.map((c, i) => (
+                  <ButtonBase
+                    key={c} aria-label={`${t('shot.colors')} ${i + 1}`} aria-pressed={c === color} onClick={() => { setColor(c); setWriting((w) => w && { ...w, color: c }); setPalette(false); }}
+                    sx={{ width: 28, height: 28, borderRadius: '50%', border: 2, borderColor: c === color ? 'primary.main' : 'transparent' }}
+                  >
+                    <Box sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: c, border: '1px solid rgba(128,128,128,.6)' }} />
+                  </ButtonBase>
+                ))}
+              </Box>
+              <Divider sx={{ my: 0.75 }} />
+              <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+                {sizes.map(([s, name]) => (
+                  <Tooltip title={t(name)} key={s}>
+                    <ButtonBase
+                      aria-label={t(name)} aria-pressed={s === size} onClick={() => { setSize(s); setWriting((w) => w && { ...w, size: s }); }}
+                      sx={{ width: 36, height: 28, borderRadius: 2, bgcolor: s === size ? 'tonal.main' : undefined }}
+                    >
+                      <Box sx={{ width: 4 + s * 1.6, height: 4 + s * 1.6, borderRadius: '50%', bgcolor: 'text.primary' }} />
+                    </ButtonBase>
+                  </Tooltip>
+                ))}
+              </Stack>
+            </Paper>
+          )}
+        </Paper>
+      )}
+      {bars && (
+        <Paper ref={bottomBar} {...toolbar} aria-label={t('nav.screenshot')} style={shown(place?.bottom)}>
           <Stack direction="row" sx={{ alignItems: 'center', gap: 0.25 }}>
-            {tools.map(([id, Icon]) => button(t(`shot.${id}`), Icon, () => { settle(); setTool(tool === id ? null : id); }, { on: tool === id }))}
-            {line}
-            {button(t('shot.undo'), UndoIcon, undo, { off: !shapes.length })}
-            {button(t('shot.redo'), RedoIcon, redo, { off: !undone.length })}
-            {line}
             {button(t('shot.read'), ReadIcon, () => void finish('text'))}
-            {button(t('shot.save'), SaveIcon, () => void finish('save'))}
             {button(t('shot.copy'), CopyIcon, () => void finish('copy'), { main: true })}
+            {button(t('shot.save'), SaveIcon, () => void finish('save'))}
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
             {button(t('shot.close'), CloseIcon, () => void api.shotClose())}
           </Stack>
-          {tool && tool !== 'blur' && (
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, pt: 0.5, mt: 0.5, borderTop: 1, borderColor: 'divider' }}>
-              {colors.map((c, i) => (
-                <ButtonBase
-                  key={c} aria-label={`${t('shot.colors')} ${i + 1}`} aria-pressed={c === color} onClick={() => { setColor(c); setWriting((w) => w && { ...w, color: c }); }}
-                  sx={{ width: 26, height: 26, borderRadius: '50%', border: 2, borderColor: c === color ? 'primary.main' : 'transparent' }}
-                >
-                  <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: c, border: '1px solid rgba(128,128,128,.6)' }} />
-                </ButtonBase>
-              ))}
-              {line}
-              {sizes.map(([s, name]) => (
-                <Tooltip title={t(name)} key={s}>
-                  <ButtonBase
-                    aria-label={t(name)} aria-pressed={s === size} onClick={() => { setSize(s); setWriting((w) => w && { ...w, size: s }); }}
-                    sx={{ width: 28, height: 26, borderRadius: 2, bgcolor: s === size ? 'tonal.main' : undefined }}
-                  >
-                    <Box sx={{ width: 4 + s * 1.6, height: 4 + s * 1.6, borderRadius: '50%', bgcolor: 'text.primary' }} />
-                  </ButtonBase>
-                </Tooltip>
-              ))}
-            </Stack>
-          )}
         </Paper>
       )}
     </Box>
   );
 }
 
-const Tag = ({ children, style }: { children: ReactNode; style: React.CSSProperties }) => (
+const bar = { borderRadius: 3, border: 1, borderColor: 'divider', boxShadow: '0 6px 24px rgba(0,0,0,.35)', cursor: 'default', width: 'max-content' } as const;
+const toolbar = {
+  'data-bar': true, role: 'toolbar', sx: { ...bar, position: 'absolute', p: 0.5 },
+  onPointerDown: (e: PointerEvent) => e.stopPropagation(),
+  // A clicked button must not take the focus: Enter copies, and the text being written goes on.
+  onMouseDown: (e: MouseEvent) => e.preventDefault(),
+} as const;
+
+/** The frame of the area, drawn in screen pixels so it is sharp at any scale: three white, three black, black squares to pull. */
+function Frame({ area, k, grips }: { area: Rect; k: number; grips: boolean }) {
+  const edge = { x: 0.5, y: 0.5, width: Math.max(0, area.width - 1), height: Math.max(0, area.height - 1), fill: 'none' };
+  const spot = (which: number, length: number) => Math.round((which + 1) / 2 * (length - 1)) - 5;
+  return (
+    <>
+      <svg width={area.width} height={area.height} shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none', transform: `scale(${1 / k})`, transformOrigin: '0 0' }}>
+        <rect {...edge} stroke="#000" />
+        <rect {...edge} stroke="#fff" strokeDasharray="3 3" />
+        {grips && handles.map(([h, v], i) => <rect key={i} x={spot(h, area.width) + 0.5} y={spot(v, area.height) + 0.5} width={9} height={9} fill="#000" stroke="#fff" />)}
+      </svg>
+      {grips && handles.map(([h, v], i) => (
+        <Box key={i} data-handle={i} sx={{ position: 'absolute', left: `${(h + 1) * 50}%`, top: `${(v + 1) * 50}%`, width: 18, height: 18, m: '-9px', cursor: `${cursors[`${h}${v}`]}-resize` }} />
+      ))}
+    </>
+  );
+}
+
+const Tag = ({ children, style }: { children: ReactNode; style: CSSProperties }) => (
   <Box sx={{ position: 'absolute', pointerEvents: 'none', px: 1, py: 0.25, borderRadius: 2, bgcolor: 'rgba(16,20,28,.88)', color: '#fff', typography: 'caption', whiteSpace: 'nowrap' }} style={style}>{children}</Box>
 );
