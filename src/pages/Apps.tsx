@@ -44,7 +44,10 @@ export function Apps() {
     await run('uninstall', async () => {
       const r = await api.uninstall(p.id);
       await reload();
-      if (!r.removed) toast(t('apps.kept', { name: p.name }), 'info');
+      if (r.untouched) {
+        const open = await ask({ title: t('apps.untouched', { name: p.name }), text: t('apps.untouched_text'), items: [r.untouched], action: t('apps.untouched_open') });
+        if (open) await api.reveal(r.untouched);
+      } else if (!r.removed) toast(t('apps.kept', { name: p.name }), 'info');
       else if (!r.leftovers.length) toast(t('apps.gone', { name: p.name }));
       else {
         setPicked(new Set(r.leftovers.filter((l) => l.sure).map((l) => l.path)));

@@ -8,7 +8,8 @@ use trust_core::dev::Artifact;
 use trust_core::disk::{FileType, LargeFile, View};
 use trust_core::dupes::Group;
 use trust_core::gaming::{self, GamingState, Profile};
-use trust_core::journal::{Entry, Journal, Kind};
+use trust_core::apps::Outcome;
+use trust_core::journal::{Entry, Journal, Kind, Status};
 use trust_core::leftovers::Leftover;
 use trust_core::monitor::{self, Monitor, Process, Sample, Volume};
 use trust_core::passwords::{Password, Vault};
@@ -215,6 +216,8 @@ async fn apps_icons_by_name(names: Vec<String>) -> Result<HashMap<String, String
 struct Uninstalled {
     removed: bool,
     leftovers: Vec<Leftover>,
+    /// Folder that is still complete although the uninstaller said it was done.
+    untouched: Option<PathBuf>,
 }
 
 #[tauri::command]
@@ -222,14 +225,21 @@ async fn app_uninstall(app: AppHandle, id: String) -> Result<Uninstalled> {
     jobs::run(app, "uninstall", move |app, ctx| {
         // Read before the uninstall: afterwards name and folder are gone.
         let target = apps::list().into_iter().find(|a| a.id == id).ok_or_else(|| Error::NotFound(id.clone()))?;
-        if !apps::uninstall(&id, ctx)? {
-            return Ok(Uninstalled { removed: false, leftovers: vec![] });
+        let kept = |untouched| Ok(Uninstalled { removed: false, leftovers: vec![], untouched });
+        match apps::uninstall(&id, ctx)? {
+            Outcome::Removed => {}
+            Outcome::Kept => return kept(None),
+            Outcome::Untouched(folder) => {
+                let entry = Entry::new(Kind::Uninstall, target.name).status(Status::Failed);
+                Journal::default().add(entry.detail(vec![folder.display().to_string()]))?;
+                return kept(Some(folder));
+            }
         }
         Journal::default().add(Entry::new(Kind::Uninstall, target.name.clone()))?;
         let rest = apps::list();
         let found = leftovers::find(&target, &rest, &guard_of(app), ctx)?;
         *app.state::<State>().leftovers.lock().unwrap() = Some((target, found.clone()));
-        Ok(Uninstalled { removed: true, leftovers: found })
+        Ok(Uninstalled { removed: true, leftovers: found, untouched: None })
     })
     .await
 }

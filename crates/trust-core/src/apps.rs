@@ -1,7 +1,7 @@
 //! Installed programs and their own uninstallers.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use winreg::RegKey;
 use winreg::enums::*;
@@ -152,9 +152,68 @@ pub fn parse_uninstall(command: &str) -> Result<(PathBuf, String)> {
     Ok((exe, args))
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Outcome {
+    Removed,
+    /// The user cancelled inside the uninstaller, the program is still there.
+    Kept,
+    /// The uninstaller removed its entry, but every program file is still in this folder.
+    Untouched(PathBuf),
+}
+
+/// The folder of the program. Bundles (WiX Burn) give no folder themselves: then it is the
+/// one of their hidden part with the same name and version.
+fn home(hive: Hive, path: &str) -> Option<PathBuf> {
+    let flags = KEY_READ | KEY_WOW64_64KEY;
+    let text = |k: &RegKey, n: &str| k.get_value::<String, _>(n).unwrap_or_default().trim().to_string();
+    let folder = |k: &RegKey| {
+        Some(PathBuf::from(text(k, "InstallLocation").trim_matches('"'))).filter(|p| p.is_absolute() && p.is_dir())
+    };
+    let entry = hive.key().open_subkey_with_flags(path, flags).ok()?;
+    if let Some(f) = folder(&entry) {
+        return Some(f);
+    }
+    let (name, version) = (crate::leftovers::simplify(&text(&entry, "DisplayName"))?, text(&entry, "DisplayVersion"));
+    [(Hive::Hkcu, UNINSTALL), (Hive::Hklm, UNINSTALL), (Hive::Hklm, UNINSTALL32)].into_iter().find_map(|(hive, base)| {
+        let root = hive.key().open_subkey_with_flags(base, flags).ok()?;
+        root.enum_keys().flatten().find_map(|key| {
+            let k = root.open_subkey_with_flags(key, flags).ok()?;
+            let part = k.get_value::<u32, _>("SystemComponent").unwrap_or(0) == 1
+                && text(&k, "DisplayVersion") == version
+                && crate::leftovers::simplify(&text(&k, "DisplayName")).as_ref() == Some(&name);
+            if part { folder(&k) } else { None }
+        })
+    })
+}
+
+/// Programs in a folder and one level below, without uninstallers: those often delete themselves later.
+fn programs_in(dir: &Path) -> Vec<PathBuf> {
+    let read = |d: &Path| std::fs::read_dir(d).into_iter().flatten().flatten().collect::<Vec<_>>();
+    let mut entries = read(dir);
+    for e in read(dir) {
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            entries.extend(read(&e.path()));
+        }
+    }
+    entries
+        .iter()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            name.ends_with(".exe") && !name.starts_with("unin")
+        })
+        .map(|e| e.path())
+        .collect()
+}
+
+/// One missing program is enough to know that the uninstaller did its work.
+fn untouched(programs: &[PathBuf]) -> bool {
+    !programs.is_empty() && programs.iter().all(|p| p.exists())
+}
+
 /// Runs the program's own uninstaller and waits until its entry is gone or the window is closed.
-/// `Ok(false)`: the user cancelled inside the uninstaller, the program is still there.
-pub fn uninstall(id: &str, ctx: &Ctx) -> Result<bool> {
+/// A missing entry alone proves nothing: some uninstallers drop it although removing the files failed.
+pub fn uninstall(id: &str, ctx: &Ctx) -> Result<Outcome> {
     if let Some(full_name) = id.strip_prefix("store|") {
         use windows::Management::Deployment::PackageManager;
         if !list().iter().any(|a| a.id == id) {
@@ -162,7 +221,7 @@ pub fn uninstall(id: &str, ctx: &Ctx) -> Result<bool> {
         }
         let r = PackageManager::new()?.RemovePackageAsync(&full_name.into())?.join()?;
         let text = r.ErrorText()?.to_string();
-        return if text.is_empty() { Ok(true) } else { Err(Error::Windows(text)) };
+        return if text.is_empty() { Ok(Outcome::Removed) } else { Err(Error::Windows(text)) };
     }
     let (hive, path) = branch(id)?;
     // Any program running as the user can edit HKCU, so its command must never run elevated.
@@ -179,6 +238,8 @@ pub fn uninstall(id: &str, ctx: &Ctx) -> Result<bool> {
     if !exe.exists() {
         return Err(Error::NotFound(exe.display().to_string()));
     }
+    let folder = home(hive, &path);
+    let programs = folder.as_deref().map(programs_in).unwrap_or_default();
     shell_run_and_wait(&exe, &args, ctx)?;
     // Inno and NSIS copy themselves to %TEMP% and return at once: give the entry time to go.
     let present = || read(hive, &path, "UninstallString").ok().flatten().is_some();
@@ -188,7 +249,20 @@ pub fn uninstall(id: &str, ctx: &Ctx) -> Result<bool> {
         std::thread::sleep(Duration::from_millis(500));
         quiet = if uninstaller_running() { 0 } else { quiet + 1 };
     }
-    Ok(!present())
+    if present() {
+        return Ok(Outcome::Kept);
+    }
+    // Some delete their files only after their entry.
+    quiet = 0;
+    while untouched(&programs) && quiet < 10 {
+        ctx.check()?;
+        std::thread::sleep(Duration::from_millis(500));
+        quiet = if uninstaller_running() { 0 } else { quiet + 1 };
+    }
+    Ok(match folder {
+        Some(f) if untouched(&programs) => Outcome::Untouched(f),
+        _ => Outcome::Removed,
+    })
 }
 
 /// Temporary copies used by the common installers (`_iu14D2N.tmp`, `Un_A.exe`, `Au_.exe`).
@@ -199,7 +273,7 @@ fn uninstaller_running() -> bool {
 }
 
 /// ShellExecute, so an uninstaller that needs administrator rights can ask for them itself.
-fn shell_run_and_wait(exe: &std::path::Path, args: &str, ctx: &Ctx) -> Result<()> {
+fn shell_run_and_wait(exe: &Path, args: &str, ctx: &Ctx) -> Result<()> {
     use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
     use windows::Win32::System::Threading::WaitForSingleObject;
     use windows::Win32::UI::Shell::*;
@@ -248,6 +322,50 @@ mod tests {
         assert!(branch(r"hklm|..\Run").is_err());
         assert!(branch("hklm|").is_err());
         assert!(branch("other|x").is_err());
+    }
+
+    #[test]
+    fn untouched_only_while_every_program_is_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let at = |n: &str| tmp.path().join(n);
+        std::fs::create_dir_all(at("bin/deep")).unwrap();
+        for f in ["App.exe", "bin/tool.EXE", "unins000.exe", "readme.txt", "bin/deep/far.exe"] {
+            std::fs::write(at(f), "").unwrap();
+        }
+        let mut found = programs_in(tmp.path());
+        found.sort();
+        assert_eq!(found.iter().map(|p| p.file_name().unwrap().to_str().unwrap()).collect::<Vec<_>>(), ["App.exe", "tool.EXE"]);
+        assert!(untouched(&found));
+        std::fs::remove_file(at("App.exe")).unwrap();
+        assert!(!untouched(&found));
+        assert!(!untouched(&[]));
+    }
+
+    /// Like PowerToys: the visible entry has no folder, its hidden part does.
+    #[test]
+    fn a_bundle_gets_the_folder_of_its_hidden_part() {
+        let tmp = tempfile::tempdir().unwrap();
+        let name = format!("TRustBundleTest{}", std::process::id());
+        let key = |n: &str| format!(r"{UNINSTALL}\{name}{n}");
+        let make = |n: &str, version: &str, folder: &str| {
+            let (k, _) = Hive::Hkcu.key().create_subkey(key(n)).unwrap();
+            k.set_value("DisplayName", &format!("{name} x64")).unwrap();
+            k.set_value("DisplayVersion", &version).unwrap();
+            if !folder.is_empty() {
+                k.set_value("SystemComponent", &1u32).unwrap();
+                k.set_value("InstallLocation", &folder).unwrap();
+            }
+        };
+        make("a", "1.0", "");
+        make("b", "2.0", &tmp.path().display().to_string());
+        let other_version = home(Hive::Hkcu, &key("a"));
+        make("b", "1.0", &tmp.path().display().to_string());
+        let same_version = home(Hive::Hkcu, &key("a"));
+        for n in ["a", "b"] {
+            Hive::Hkcu.key().delete_subkey_all(key(n)).unwrap();
+        }
+        assert_eq!(other_version, None);
+        assert_eq!(same_version.as_deref(), Some(tmp.path()));
     }
 
     #[test]
