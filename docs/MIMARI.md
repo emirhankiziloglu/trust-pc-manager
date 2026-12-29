@@ -25,7 +25,8 @@ React + MUI (src/)  ──invoke/emit──►  src-tauri (kabuk, tepsi, güncel
 | `monitor` | CPU, RAM, GPU (PDH + DXGI), disk, ağ, işlemler |
 | `apps`, `leftovers` | Kaldırma ve kalıntılar |
 | `disk`, `dupes`, `dev` | Alan analizi, yinelenenler, proje çıktıları |
-| `privacy`, `gaming` | Geri alınabilir ayarlar, profiller |
+| `privacy`, `gaming` | Geri alınabilir gizlilik ayarları ve Windows tercihleri (`PREFERENCES`, tarama puanına girmez), profiller |
+| `catalog` | Kurulabilen programların sabit listesi. Arayüz yalnızca bu listeden bir kimlik gönderebilir |
 | `booster`, `background`, `tuning`, `changes`, `library` | Oyun güçlendirici: algılama, arka planı kısma, değişiklik defteri. Ayrıntı: [GAME_BOOSTER_PLAN.md](../GAME_BOOSTER_PLAN.md) |
 | `frames`, `sensors`, `sessions`, `advice`, `hud` | FPS sayımı (ETW, oyuna girmeden), donanım değerleri, oturumlar, karşılaştırma, öneriler, gösterge |
 | `display`, `audio`, `network` | Oyun başına ekran ve ses, bağlantı ölçümü |

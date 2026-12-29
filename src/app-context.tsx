@@ -7,7 +7,7 @@ import { errorText } from './util';
 
 export type PageId =
   | 'home' | 'cleaner' | 'startup' | 'services' | 'monitor' | 'apps' | 'updates' | 'disk' | 'dupes' | 'dev'
-  | 'privacy' | 'gaming' | 'repair' | 'schedule' | 'history' | 'passwords' | 'screenshot' | 'colors' | 'settings' | 'toolbox';
+  | 'privacy' | 'gaming' | 'repair' | 'schedule' | 'history' | 'passwords' | 'screenshot' | 'colors' | 'settings' | 'toolbox' | 'windows' | 'install';
 
 export type Ask = { title: string; text?: string; items?: string[]; action: string; danger?: boolean };
 

@@ -18,7 +18,7 @@ export function History() {
   const [q, setQ] = useState('');
 
   const target = (e: Entry) => {
-    const lookup = { privacy: 'tweak.', gaming: 'profile.', repair: 'tool.' }[e.kind];
+    const lookup = { privacy: 'tweak.', preference: 'tweak.', gaming: 'profile.', repair: 'tool.' }[e.kind];
     if (lookup && isKey(lookup + e.target)) return t(key(lookup + e.target));
     if (e.kind === 'clean' || e.kind === 'scheduled' || e.kind === 'dev_clean') return e.target.split(', ').map((id) => data?.names.get(id)?.[lang] ?? id).join(', ');
     return e.target;

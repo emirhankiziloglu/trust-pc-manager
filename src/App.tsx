@@ -28,6 +28,8 @@ import SettingsIcon from '@mui/icons-material/SettingsRounded';
 import StartupIcon from '@mui/icons-material/RocketLaunchRounded';
 import StorageIcon from '@mui/icons-material/PieChartRounded';
 import ToolboxIcon from '@mui/icons-material/HandymanRounded';
+import WindowsIcon from '@mui/icons-material/TuneRounded';
+import InstallIcon from '@mui/icons-material/DownloadRounded';
 import UpdateIcon from '@mui/icons-material/SystemUpdateAltRounded';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -47,6 +49,7 @@ import { Duplicates } from './pages/Duplicates';
 import { Gaming } from './pages/Gaming';
 import { History } from './pages/History';
 import { Home } from './pages/Home';
+import { Install } from './pages/Install';
 import { MonitorPage } from './pages/Monitor';
 import { Passwords } from './pages/Passwords';
 import { Privacy } from './pages/Privacy';
@@ -58,6 +61,7 @@ import { SettingsPage } from './pages/Settings';
 import { Startup } from './pages/Startup';
 import { Toolbox } from './pages/Toolbox';
 import { Updates } from './pages/Updates';
+import { WindowsPage } from './pages/Windows';
 import { errorText } from './util';
 
 const pages: Record<PageId, { icon: SvgIconComponent; view: ComponentType }> = {
@@ -68,6 +72,8 @@ const pages: Record<PageId, { icon: SvgIconComponent; view: ComponentType }> = {
   monitor: { icon: MonitorIcon, view: MonitorPage },
   apps: { icon: AppsIcon, view: Apps },
   updates: { icon: UpdateIcon, view: Updates },
+  install: { icon: InstallIcon, view: Install },
+  windows: { icon: WindowsIcon, view: WindowsPage },
   disk: { icon: StorageIcon, view: Disk },
   dupes: { icon: CopyIcon, view: Duplicates },
   dev: { icon: CodeIcon, view: Developer },
@@ -89,8 +95,8 @@ const rail: [Key | null, PageId[]][] = [
   [null, ['home']],
   ['group.clean', ['cleaner', 'disk', 'dupes', 'dev']],
   ['group.speed', ['monitor', 'startup', 'services', 'gaming']],
-  ['group.programs', ['apps', 'updates']],
-  ['group.daily', ['screenshot', 'colors', 'passwords']],
+  ['group.programs', ['apps', 'install', 'updates']],
+  ['group.daily', ['windows', 'screenshot', 'colors', 'passwords']],
   ['group.protect', ['privacy', 'repair', 'schedule', 'history']],
 ];
 

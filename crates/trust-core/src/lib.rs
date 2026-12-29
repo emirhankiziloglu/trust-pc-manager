@@ -9,6 +9,7 @@ pub mod apps;
 pub mod audio;
 pub mod background;
 pub mod booster;
+pub mod catalog;
 pub mod changes;
 pub mod cleaner;
 pub mod cmd;

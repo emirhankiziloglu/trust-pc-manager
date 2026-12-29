@@ -14,7 +14,7 @@ use crate::safety::{Guard, Policy};
 use crate::services::{self, StartType};
 use crate::settings::Settings;
 use crate::util::now_ms;
-use crate::{Ctx, Error, Result, dev, leftovers, monitor, recycle, startup, winget};
+use crate::{Ctx, Error, Result, catalog, dev, leftovers, monitor, recycle, startup, winget};
 
 fn log(e: Entry) -> Result<String> {
     Journal::default().add(e)
@@ -117,6 +117,10 @@ fn batch(ops: Vec<Op>, ctx: &Ctx) -> Vec<Result<Reply>> {
     }
 }
 
+fn tweak_kind(id: &str) -> Kind {
+    if privacy::is_preference(id) { Kind::Preference } else { Kind::Privacy }
+}
+
 /// Failed ids with the reason. An empty list means everything worked.
 pub type Failures = Vec<(String, Error)>;
 
@@ -126,7 +130,8 @@ pub fn apply_tweaks(ids: &[String], ctx: &Ctx) -> Result<Failures> {
     let mut done = |id: &str, r: Result<Before>| -> Result<()> {
         match r {
             Ok(before) => {
-                log(Entry::new(Kind::Privacy, id)
+                privacy::announce(id);
+                log(Entry::new(tweak_kind(id), id)
                     .detail(vec!["applied".into()])
                     .undo(Undo::Privacy { id: id.into(), before }))?;
             }
@@ -162,16 +167,18 @@ pub fn revert_tweak(id: &str) -> Result<()> {
     put_back_tweak(id, &before)?;
     match entry {
         Some(e) => j.mark_undone(&e),
-        None => log(Entry::new(Kind::Privacy, id).detail(vec!["reverted".into()])).map(|_| ()),
+        None => log(Entry::new(tweak_kind(id), id).detail(vec!["reverted".into()])).map(|_| ()),
     }
 }
 
 fn put_back_tweak(id: &str, before: &Before) -> Result<()> {
     if privacy::find(id)?.admin() {
-        elevate::run(&Op::TweakRevert { id: id.into(), before: before.clone() }, &Ctx::quiet()).map(|_| ())
+        elevate::run(&Op::TweakRevert { id: id.into(), before: before.clone() }, &Ctx::quiet())?;
     } else {
-        privacy::revert(id, before)
+        privacy::revert(id, before)?;
     }
+    privacy::announce(id);
+    Ok(())
 }
 
 /// Files from the disk or duplicate results. The caller has checked that they came from a scan.
@@ -292,11 +299,19 @@ pub fn create_restore_point() -> Result<()> {
 }
 
 pub fn upgrade_app(id: &str, name: &str, ctx: &Ctx) -> Result<()> {
-    let r = winget::upgrade(id, ctx);
+    log_winget(Kind::Update, name, winget::upgrade(id, ctx))
+}
+
+pub fn install_app(id: &str, ctx: &Ctx) -> Result<()> {
+    let app = catalog::find(id)?;
+    log_winget(Kind::Install, app.name, winget::install(app.id, ctx))
+}
+
+fn log_winget(kind: Kind, name: &str, r: Result<()>) -> Result<()> {
     match &r {
         Err(Error::Cancelled) => {}
-        Ok(()) => drop(log(Entry::new(Kind::Update, name))?),
-        Err(e) => drop(log(Entry::new(Kind::Update, name).status(Status::Failed).detail(vec![e.to_string()]))?),
+        Ok(()) => drop(log(Entry::new(kind, name))?),
+        Err(e) => drop(log(Entry::new(kind, name).status(Status::Failed).detail(vec![e.to_string()]))?),
     }
     r
 }

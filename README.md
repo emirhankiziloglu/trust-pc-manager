@@ -17,6 +17,8 @@ Windows 11 için açık kaynaklı bakım ve temizlik uygulaması. Reklam, abonel
 - **Temizlik:** 40 civarında, tek tek seçilebilen önbellek kuralı. Silmeden önce boyut ve dosyalar gösterilir.
 - **Disk alanı, yinelenen dosyalar, geliştirici önbellekleri** ve proje çıktıları (`node_modules`, `target`, `.venv`).
 - **Başlangıç programları, servisler, canlı izleme** (işlemci, bellek, ekran kartı, disk) ve işlemler.
+- **Windows ayarları:** dosya uzantıları, sola yaslı görev çubuğu, “Görevi sonlandır”, koyu tema, fare hızlandırması ve benzerleri tek yerde; klasik Denetim Masası pencereleri de burada. Her değişiklik geri alınır.
+- **Program kurma:** yaygın programlardan oluşan sabit bir listeden seçtiklerini winget ile birlikte kurar.
 - **Program kaldırma** ve ardından kalıntı temizliği. **winget** ile güncelleme.
 - **Gizlilik ayarları:** her birinin eski değeri saklanır.
 - **Oyun güçlendirici:** Steam, Epic, GOG, EA, Ubisoft, Battle.net, Riot ve Xbox oyunlarını tanır, arka planı kısar, oyun başına ekran ve ses ayarı uygular, bitince geri alır. FPS'i oyuna girmeden ölçer ve güçlendirmenin işe yarayıp yaramadığını karşılaştırmayla gösterir. FPS sayımı bir kez Windows izni ister. [Sınırları](GAME_BOOSTER_PLAN.md#bilinen-sınırlar)
@@ -40,10 +42,10 @@ Uygulama normal kullanıcı olarak çalışır. Yalnızca servis değişikliği 
 
 | İşlem | Geri alınır mı |
 | --- | --- |
-| Başlangıç, servis, gizlilik ve profil değişiklikleri | Evet, önceki değere |
+| Başlangıç, servis, gizlilik, Windows ayarı ve profil değişiklikleri | Evet, önceki değere |
 | Yinelenen ve büyük dosyalar, kaldırma kalıntıları | Evet, Geri Dönüşüm Kutusu'ndan |
 | Önbellek ve geçici dosyalar | Hayır. Ayarlardan "Geri Dönüşüm Kutusu'na taşı" açılırsa evet |
-| Program kaldırma, güncelleme, Windows onarımı | Hayır |
+| Program kurma, kaldırma, güncelleme, Windows onarımı | Hayır |
 
 ## Derleme
 
@@ -69,7 +71,7 @@ Open source maintenance app for Windows 11, without ads, subscriptions or teleme
 
 ![Expert mode](docs/expert-mode.png)
 
-One-click scan, cache cleaning with preview, disk space and duplicate analysis, developer caches, startup and service control, live monitoring, uninstaller with leftover cleaning, winget updates, reversible privacy settings, a game booster (finds your games, turns busy background programs down, per-game screen and sound settings, FPS measured without touching the game, before/after comparison, everything undone when the game ends), work/battery profiles, a screenshot tool with drawing and on-screen text copying (offline, with your own shortcuts), a colour picker (magnifier, history, shades, 16 formats plus your own, works like the one in PowerToys), a password typer (a shortcut types your password into the current field), Windows repair tools, scheduled cleaning, history with undo, and signed in-app updates. Easy and Expert mode, light and dark theme, Turkish and English.
+One-click scan, cache cleaning with preview, disk space and duplicate analysis, developer caches, startup and service control, live monitoring, uninstaller with leftover cleaning, winget updates and one-click installs from a fixed list of popular programs, reversible privacy settings and Windows preferences (file extensions, taskbar, dark theme, mouse acceleration and more), a game booster (finds your games, turns busy background programs down, per-game screen and sound settings, FPS measured without touching the game, before/after comparison, everything undone when the game ends), work/battery profiles, a screenshot tool with drawing and on-screen text copying (offline, with your own shortcuts), a colour picker (magnifier, history, shades, 16 formats plus your own, works like the one in PowerToys), a password typer (a shortcut types your password into the current field), Windows repair tools, scheduled cleaning, history with undo, and signed in-app updates. Easy and Expert mode, light and dark theme, Turkish and English.
 
 It does not "clean" the registry, "flush" memory, or switch off Defender, the firewall or Windows Update. It runs as a normal user and asks for approval only for steps that need it; the elevated helper accepts a fixed list of operations, never free commands.
 

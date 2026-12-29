@@ -1,4 +1,4 @@
-//! Privacy switches. Every one can be put back to exactly the value it had.
+//! Privacy switches and Windows preferences. Every one can be put back to exactly the value it had.
 //! Nothing here touches Defender, SmartScreen, the firewall, UAC or Windows Update.
 
 use serde::{Deserialize, Serialize};
@@ -11,8 +11,40 @@ use crate::{Error, Result};
 use Hive::*;
 
 #[derive(Debug, Clone, Copy)]
+enum Val {
+    N(u32),
+    S(&'static str),
+    /// A number kept as text that counts as set when this bit is missing, and the text to write.
+    Without(u32, &'static str),
+}
+
+impl Val {
+    fn raw(self) -> Raw {
+        match self {
+            Val::N(v) => Raw::dword(v),
+            Val::S(v) | Val::Without(_, v) => Raw::string(v),
+        }
+    }
+    fn is(self, found: &Raw) -> bool {
+        match self {
+            Val::N(v) => found.as_dword() == Some(v),
+            Val::S(v) => text(found).as_deref() == Some(v),
+            Val::Without(bit, _) => text(found).and_then(|t| t.trim().parse::<u32>().ok()).is_some_and(|n| n & bit == 0),
+        }
+    }
+}
+
+/// Without the closing zeros: not every program writes them.
+fn text(raw: &Raw) -> Option<String> {
+    let units: Vec<u16> = raw.bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    (raw.kind == 1).then(|| String::from_utf16_lossy(&units).trim_end_matches('\0').into())
+}
+
+#[derive(Debug, Clone, Copy)]
 enum Action {
     Dword(Hive, &'static str, &'static str, u32),
+    /// Value when on, value Windows ships with.
+    Choice(Hive, &'static str, &'static str, Val, Val),
     Service(&'static str),
     Task(&'static str),
 }
@@ -28,7 +60,7 @@ pub struct Tweak {
 
 impl Tweak {
     pub fn admin(&self) -> bool {
-        self.actions.iter().any(|a| !matches!(a, Action::Dword(Hkcu, ..)))
+        self.actions.iter().any(|a| !matches!(a, Action::Dword(Hkcu, ..) | Action::Choice(Hkcu, ..)))
     }
 }
 
@@ -36,12 +68,18 @@ const CDM: &str = r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryMan
 const ADV: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
 const SYS: &str = r"SOFTWARE\Policies\Microsoft\Windows\System";
 
+const EDGE: &str = r"SOFTWARE\Policies\Microsoft\Edge";
+const THEME: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+const MOUSE: &str = r"Control Panel\Mouse";
+const STICKY: &str = r"Control Panel\Accessibility\StickyKeys";
+
 macro_rules! tweak {
     ($id:literal, $group:literal, $rec:literal, $($a:expr),+ $(,)?) => {
         Tweak { id: $id, group: $group, recommended: $rec, actions: &[$($a),+] }
     };
 }
-use Action::{Dword as D, Service as S, Task as T};
+use Action::{Choice as C, Dword as D, Service as S, Task as T};
+use Val::N;
 
 /// Texts live in the UI under `tweak.<id>`.
 pub const TWEAKS: &[Tweak] = &[
@@ -89,7 +127,52 @@ pub const TWEAKS: &[Tweak] = &[
         D(Hkcu, r"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsAADCloudSearchEnabled", 0),
     ),
     tweak!("language_list", "activity", false, D(Hkcu, r"Control Panel\International\User Profile", "HttpAcceptLanguageOptOut", 1)),
+    tweak!("recall", "activity", false,
+        D(Hklm, r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
+        D(Hklm, r"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "AllowRecallEnablement", 0),
+    ),
+    tweak!("delivery_optimization", "telemetry", false, D(Hklm, r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0)),
+    tweak!("edge_extras", "ads", false,
+        D(Hklm, EDGE, "PersonalizationReportingEnabled", 0),
+        D(Hklm, EDGE, "ShowRecommendationsEnabled", 0),
+        D(Hklm, EDGE, "EdgeShoppingAssistantEnabled", 0),
+        D(Hklm, EDGE, "ShowMicrosoftRewards", 0),
+        D(Hklm, EDGE, "DefaultBrowserSettingsCampaignEnabled", 0),
+    ),
 ];
+
+/// How Windows looks and behaves. Never part of a scan or its score: this is taste, not a fault.
+pub const PREFERENCES: &[Tweak] = &[
+    tweak!("show_extensions", "explorer", false, C(Hkcu, ADV, "HideFileExt", N(0), N(1))),
+    tweak!("show_hidden", "explorer", false, C(Hkcu, ADV, "Hidden", N(1), N(2))),
+    tweak!("open_this_pc", "explorer", false, C(Hkcu, ADV, "LaunchTo", N(1), N(2))),
+    tweak!("taskbar_left", "taskbar", false, C(Hkcu, ADV, "TaskbarAl", N(0), N(1))),
+    tweak!("end_task", "taskbar", false, C(Hkcu, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings", "TaskbarEndTask", N(1), N(0))),
+    tweak!("no_task_view", "taskbar", false, C(Hkcu, ADV, "ShowTaskViewButton", N(0), N(1))),
+    tweak!("no_widgets", "taskbar", false, D(Hklm, r"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0)),
+    tweak!("dark_mode", "input", false,
+        C(Hkcu, THEME, "AppsUseLightTheme", N(0), N(1)),
+        C(Hkcu, THEME, "SystemUsesLightTheme", N(0), N(1)),
+    ),
+    tweak!("scrollbars", "input", false, C(Hkcu, r"Control Panel\Accessibility", "DynamicScrollbars", N(0), N(1))),
+    tweak!("no_mouse_acceleration", "input", false,
+        C(Hkcu, MOUSE, "MouseSpeed", Val::S("0"), Val::S("1")),
+        C(Hkcu, MOUSE, "MouseThreshold1", Val::S("0"), Val::S("6")),
+        C(Hkcu, MOUSE, "MouseThreshold2", Val::S("0"), Val::S("10")),
+    ),
+    tweak!("no_sticky_keys", "input", false, C(Hkcu, STICKY, "Flags", Val::Without(4, "506"), Val::S("510"))),
+    tweak!("long_paths", "system", false, C(Hklm, r"SYSTEM\CurrentControlSet\Control\FileSystem", "LongPathsEnabled", N(1), N(0))),
+    tweak!("detailed_crash", "system", false, C(Hklm, r"SYSTEM\CurrentControlSet\Control\CrashControl", "DisplayParameters", N(1), N(0))),
+    tweak!("verbose_logon", "system", false, D(Hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "VerboseStatus", 1)),
+];
+
+fn all() -> impl Iterator<Item = &'static Tweak> {
+    TWEAKS.iter().chain(PREFERENCES)
+}
+
+pub fn is_preference(id: &str) -> bool {
+    PREFERENCES.iter().any(|t| t.id == id)
+}
 
 /// What a tweak replaced.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -111,7 +194,7 @@ pub struct TweakState {
 }
 
 pub fn find(id: &str) -> Result<&'static Tweak> {
-    TWEAKS.iter().find(|t| t.id == id).ok_or_else(|| Error::NotFound(id.into()))
+    all().find(|t| t.id == id).ok_or_else(|| Error::NotFound(id.into()))
 }
 
 fn task_enabled(path: &str) -> Option<bool> {
@@ -134,6 +217,7 @@ fn set_task(path: &str, enabled: bool) -> Result<()> {
 fn action_applied(a: &Action) -> Option<bool> {
     match *a {
         Action::Dword(h, p, n, v) => Some(registry::read_dword(h, p, n) == Some(v)),
+        Action::Choice(h, p, n, on, _) => Some(registry::read(h, p, n).ok().flatten().is_some_and(|r| on.is(&r))),
         Action::Service(n) => services::start_type(n).ok().map(|s| s == StartType::Disabled),
         Action::Task(p) => task_enabled(p).map(|e| !e),
     }
@@ -156,17 +240,24 @@ pub fn list() -> Vec<TweakState> {
     TWEAKS.par_iter().map(state).collect()
 }
 
+pub fn preferences() -> Vec<TweakState> {
+    PREFERENCES.iter().map(state).collect()
+}
+
 /// All or nothing: if one step fails, the steps before it are put back.
 pub fn apply(id: &str) -> Result<Before> {
     let t = find(id)?;
     let mut before = Before::default();
+    let set = |h, p, n, value: Raw, before: &mut Before| {
+        let old = registry::capture(h, p, n)?;
+        registry::write(&Snapshot { value: Some(value), ..old.clone() })?;
+        before.values.push(old);
+        Ok(())
+    };
     for a in t.actions {
         let step = match *a {
-            Action::Dword(h, p, n, v) => registry::capture(h, p, n).and_then(|old| {
-                registry::write(&Snapshot { value: Some(Raw::dword(v)), ..old.clone() })?;
-                before.values.push(old);
-                Ok(())
-            }),
+            Action::Dword(h, p, n, v) => set(h, p, n, Raw::dword(v), &mut before),
+            Action::Choice(h, p, n, on, _) => set(h, p, n, on.raw(), &mut before),
             Action::Service(n) => services::start_type(n).and_then(|old| {
                 services::set_start_type(n, StartType::Disabled)?;
                 before.services.push((n.into(), old));
@@ -190,7 +281,7 @@ pub fn apply(id: &str) -> Result<Before> {
 /// Rejects anything this tweak does not own: `before` may come from a file the user can edit.
 fn validate(t: &Tweak, before: &Before) -> Result<()> {
     let owns_value = |s: &Snapshot| {
-        t.actions.iter().any(|a| matches!(*a, Action::Dword(h, p, n, _) if h == s.hive && p == s.path && n == s.name))
+        t.actions.iter().any(|a| matches!(*a, Action::Dword(h, p, n, _) | Action::Choice(h, p, n, ..) if h == s.hive && p == s.path && n == s.name))
     };
     let owns_service = |n: &str| t.actions.iter().any(|a| matches!(*a, Action::Service(s) if s == n));
     let owns_task = |n: &str| t.actions.iter().any(|a| matches!(*a, Action::Task(s) if s == n));
@@ -227,6 +318,9 @@ pub fn windows_default(id: &str) -> Result<Before> {
             Action::Dword(hive, p, n, _) => {
                 b.values.push(Snapshot { hive, path: p.into(), name: n.into(), value: None })
             }
+            Action::Choice(hive, p, n, _, off) => {
+                b.values.push(Snapshot { hive, path: p.into(), name: n.into(), value: Some(off.raw()) })
+            }
             Action::Service(n) => b.services.push((n.into(), StartType::Auto)),
             Action::Task(p) => {
                 if task_enabled(p).is_some() {
@@ -238,6 +332,46 @@ pub fn windows_default(id: &str) -> Result<Before> {
     Ok(b)
 }
 
+/// Lets the running desktop pick up a changed preference. Without it most of them wait for the next sign-in.
+pub fn announce(id: &str) {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::Accessibility::{STICKYKEYS, STICKYKEYS_FLAGS};
+    use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    use windows::core::{PCWSTR, w};
+
+    let number = |path, name| -> Option<i32> {
+        let raw = registry::read(Hkcu, path, name).ok().flatten()?;
+        text(&raw)?.trim().parse().ok()
+    };
+    let tell = |what: PCWSTR| unsafe {
+        let text = LPARAM(what.as_ptr() as isize);
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, WPARAM(0), text, SMTO_ABORTIFHUNG, 500, None);
+    };
+    match id {
+        "no_mouse_acceleration" => {
+            let all = [number(MOUSE, "MouseThreshold1"), number(MOUSE, "MouseThreshold2"), number(MOUSE, "MouseSpeed")];
+            if let [Some(a), Some(b), Some(c)] = all {
+                let mut v = [a, b, c];
+                let _ = unsafe { SystemParametersInfoW(SPI_SETMOUSE, 0, Some(v.as_mut_ptr() as _), SPIF_SENDCHANGE) };
+            }
+        }
+        "no_sticky_keys" => {
+            if let Some(flags) = number(STICKY, "Flags") {
+                let size = size_of::<STICKYKEYS>() as u32;
+                let mut k = STICKYKEYS { cbSize: size, dwFlags: STICKYKEYS_FLAGS(flags as u32) };
+                let _ = unsafe { SystemParametersInfoW(SPI_SETSTICKYKEYS, size, Some(&raw mut k as _), SPIF_SENDCHANGE) };
+            }
+        }
+        "dark_mode" => tell(w!("ImmersiveColorSet")),
+        _ => match find(id).map(|t| t.group) {
+            Ok("taskbar") => tell(w!("TraySettings")),
+            Ok("explorer") => unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) },
+            _ => {}
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,7 +379,7 @@ mod tests {
     #[test]
     fn catalog_never_touches_protection() {
         let mut ids = std::collections::HashSet::new();
-        for t in TWEAKS {
+        for t in all() {
             assert!(ids.insert(t.id));
             for a in t.actions {
                 let text = format!("{a:?}").to_lowercase();
@@ -269,6 +403,38 @@ mod tests {
         let s = &before_all.values[0];
         assert!(on);
         assert_eq!(registry::read(s.hive, &s.path, &s.name).unwrap(), s.value);
+    }
+
+    #[test]
+    fn text_values_match_with_and_without_the_closing_zero() {
+        let v = Val::S("506");
+        let mut raw = v.raw();
+        assert!(v.is(&raw));
+        raw.bytes.truncate(6);
+        assert!(v.is(&raw));
+        assert!(!v.is(&Raw::string("5060")) && !v.is(&Raw::string("510")) && !v.is(&Raw::dword(506)));
+        // The shortcut bit decides, not the exact number: the other bits differ from PC to PC.
+        let sticky = Val::Without(4, "506");
+        assert!(sticky.is(&Raw::string("498")) && sticky.is(&Raw::string("506")));
+        assert!(!sticky.is(&Raw::string("510")) && !sticky.is(&Raw::string("x")));
+    }
+
+    #[test]
+    fn preferences_stay_out_of_the_recommendations() {
+        for t in PREFERENCES {
+            assert!(!t.recommended && is_preference(t.id), "{}", t.id);
+            // Registry only, and one hive: the helper may run as another user.
+            let user = t.actions.iter().filter(|a| matches!(a, Action::Dword(Hkcu, ..) | Action::Choice(Hkcu, ..))).count();
+            assert!(user == 0 || user == t.actions.len(), "{}", t.id);
+        }
+        assert!(!is_preference("tips"));
+    }
+
+    #[test]
+    fn switching_off_what_we_did_not_switch_on_writes_the_windows_value() {
+        let b = windows_default("show_extensions").unwrap();
+        assert_eq!(b.values[0].value, Some(Raw::dword(1)));
+        assert_eq!(windows_default("no_widgets").unwrap().values[0].value, None);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! App updates through winget. The table is read by column position, so it works in every language.
+//! App updates and installs through winget. The table is read by column position, so it works in every language.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -100,15 +100,49 @@ pub fn updates(ctx: &Ctx) -> Result<Vec<Update>> {
     Ok(list)
 }
 
+/// Ids of the installed programs that winget knows. `export` writes JSON, so no id is cut off.
+pub fn installed(ctx: &Ctx) -> Result<Vec<String>> {
+    let file = std::env::temp_dir().join(format!("trust-winget-{}-{}.json", std::process::id(), crate::util::now_ms()));
+    let path = file.display().to_string();
+    let args = ["export", "--output", &path, "--source", "winget", "--accept-source-agreements", "--disable-interactivity"];
+    let out = cmd::run_live(&exe()?, &args, Encoding::Utf8, ctx, |_| {});
+    let text = std::fs::read(&file);
+    let _ = std::fs::remove_file(&file);
+    let out = out?;
+    match text {
+        Ok(t) => parse_export(&t),
+        Err(_) => Err(Error::Command(out.text.lines().last().unwrap_or("winget").trim().into())),
+    }
+}
+
+fn parse_export(json: &[u8]) -> Result<Vec<String>> {
+    let v: serde_json::Value = serde_json::from_slice(json.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(json))?;
+    let list = |v: &serde_json::Value, key: &str| v[key].as_array().cloned().unwrap_or_default();
+    Ok(list(&v, "Sources")
+        .iter()
+        .flat_map(|s| list(s, "Packages"))
+        .filter_map(|p| p["PackageIdentifier"].as_str().map(String::from))
+        .collect())
+}
+
 /// Installs one update. The installer asks for administrator rights itself when it needs them.
 pub fn upgrade(id: &str, ctx: &Ctx) -> Result<()> {
+    change("upgrade", id, &["--include-unknown"], ctx)
+}
+
+pub fn install(id: &str, ctx: &Ctx) -> Result<()> {
+    change("install", id, &[], ctx)
+}
+
+fn change(verb: &str, id: &str, more: &[&str], ctx: &Ctx) -> Result<()> {
     if !valid_id(id) {
         return Err(Error::Invalid(id.into()));
     }
-    let args = [
-        "upgrade", "--id", id, "--exact", "--source", "winget", "--silent", "--include-unknown",
+    let mut args = vec![
+        verb, "--id", id, "--exact", "--source", "winget", "--silent",
         "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity",
     ];
+    args.extend(more);
     let out = cmd::run_live(&exe()?, &args, Encoding::Utf8, ctx, |line| {
         ctx.report(Progress { percent: find_percent(line), message: line.trim().into(), ..Default::default() })
     })?;
@@ -150,6 +184,23 @@ Driver Booster 13             IObit.DriverBooster       < 14.1.0.572   14.2     
     fn no_table_means_no_updates() {
         assert!(parse("Yüklü paket bulunamadı.").is_empty());
         assert!(parse("").is_empty());
+    }
+
+    #[test]
+    fn reads_the_list_of_installed_programs() {
+        let json = br#"{"Sources":[{"Packages":[{"PackageIdentifier":"7zip.7zip"},{"PackageIdentifier":"Git.Git","Version":"1"}],"SourceDetails":{"Name":"winget"}}]}"#;
+        assert_eq!(parse_export(json).unwrap(), ["7zip.7zip", "Git.Git"]);
+        assert!(parse_export(b"{}").unwrap().is_empty());
+        assert!(parse_export(b"oops").is_err());
+    }
+
+    #[test]
+    fn the_catalog_has_valid_unique_ids() {
+        let mut seen = std::collections::HashSet::new();
+        for a in crate::catalog::APPS {
+            assert!(valid_id(a.id) && seen.insert(a.id), "{}", a.id);
+        }
+        assert!(crate::catalog::find("Evil.App").is_err());
     }
 
     #[test]

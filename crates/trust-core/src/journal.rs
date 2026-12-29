@@ -24,9 +24,11 @@ pub enum Kind {
     Startup,
     Service,
     Privacy,
+    Preference,
     Gaming,
     Repair,
     Update,
+    Install,
     RestorePoint,
     Process,
 }

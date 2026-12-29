@@ -4,7 +4,7 @@ import { useApp } from '../app-context';
 import { Page, Section } from '../ui';
 
 const groups = [
-  ['group.daily', ['screenshot', 'colors', 'passwords']],
+  ['group.daily', ['windows', 'install', 'screenshot', 'colors', 'passwords']],
   ['group.clean', ['cleaner', 'disk', 'dupes', 'dev']],
   ['group.speed', ['startup', 'monitor', 'services']],
   ['group.protect', ['privacy', 'repair', 'schedule', 'history']],

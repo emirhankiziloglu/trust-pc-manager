@@ -16,6 +16,8 @@ export type StartupItem = {
   id: string; name: string; source: string; command: string; exe: string | null; missing: boolean; enabled: boolean; admin: boolean;
 };
 export type Update = { id: string; name: string; current: string; available: string };
+export type CatalogApp = { id: string; name: string; group: string };
+export type ControlPanel = 'network' | 'sound' | 'power' | 'mouse' | 'programs' | 'system' | 'time' | 'printers' | 'all';
 export type SmartReport = { score: number; findings: Finding[]; junk: Scan; privacy: Tweak[]; startup: StartupItem[]; updates: Update[] | null };
 export type StartType = 'boot' | 'system' | 'auto' | 'auto_delayed' | 'manual' | 'disabled';
 export type Service = {
@@ -163,6 +165,8 @@ export const api = {
   reveal: (path: string) => invoke<void>('reveal', { path }),
   openPage: (page: 'security' | 'windows_update' | 'storage' | 'recycle_bin' | 'keyboard' | 'game_mode' | 'display' | 'project') => invoke<void>('open_page', { page }),
   tweaks: () => invoke<Tweak[]>('tweaks_list'),
+  preferences: () => invoke<Tweak[]>('preferences_list'),
+  openPanel: (panel: ControlPanel) => invoke<void>('open_panel', { panel }),
   applyTweaks: (ids: string[]) => invoke<[string, ApiError][]>('tweaks_apply', { ids }),
   revertTweak: (id: string) => invoke<void>('tweak_revert', { id }),
   profile: () => invoke<ProfileState | null>('profile_get'),
@@ -191,6 +195,10 @@ export const api = {
   repair: (tool: Tool) => invoke<RepairReport>('repair_run', { tool }),
   updates: () => invoke<Update[]>('updates_list'),
   updateApp: (id: string, name: string) => invoke<void>('update_app', { id, name }),
+  catalog: () => invoke<CatalogApp[]>('catalog_list'),
+  /** Ids winget finds on this PC. */
+  catalogInstalled: () => invoke<string[]>('catalog_installed'),
+  installApp: (id: string) => invoke<void>('catalog_install', { id }),
   passwords: () => invoke<{ items: Password[]; refused: string[] }>('passwords_list'),
   passwordSecret: (id: string) => invoke<string>('password_secret', { id }),
   /** `secret: null` keeps the stored password. */

@@ -21,7 +21,7 @@ use trust_core::services::{self, Service, StartType};
 use trust_core::settings::{self, Settings};
 use trust_core::startup::{self, StartupItem};
 use trust_core::winget::{self, Update};
-use trust_core::{Error, Result, apps, dev, disk, dupes, icons, leftovers, ops, scan, schedule, util};
+use trust_core::{Error, Result, apps, catalog, dev, disk, dupes, icons, leftovers, ops, scan, schedule, util};
 use serde::Serialize;
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -379,11 +379,34 @@ fn open_page(page: String) -> Result<()> {
     Ok(())
 }
 
+/// The old Control Panel windows, which still hold settings the Settings app lacks. Fixed list.
+#[tauri::command]
+fn open_panel(panel: String) -> Result<()> {
+    let args: &[&str] = match panel.as_str() {
+        "network" => &["ncpa.cpl"],
+        "sound" => &["mmsys.cpl"],
+        "power" => &["powercfg.cpl"],
+        "mouse" => &["main.cpl"],
+        "programs" => &["appwiz.cpl"],
+        "system" => &["sysdm.cpl"],
+        "time" => &["timedate.cpl"],
+        "printers" => &["printers"],
+        "all" => &[],
+        _ => return Err(Error::Invalid(panel)),
+    };
+    std::process::Command::new(util::system32("control.exe")).args(args).spawn()?;
+    Ok(())
+}
+
 // ---- privacy, profiles, repair, updates ----
 
 #[tauri::command]
 async fn tweaks_list() -> Result<Vec<TweakState>> {
     off_thread(|| Ok(privacy::list())).await
+}
+#[tauri::command]
+async fn preferences_list() -> Result<Vec<TweakState>> {
+    off_thread(|| Ok(privacy::preferences())).await
 }
 #[tauri::command]
 async fn tweaks_apply(app: AppHandle, ids: Vec<String>) -> Result<ops::Failures> {
@@ -417,6 +440,18 @@ async fn updates_list(app: AppHandle) -> Result<Vec<Update>> {
 #[tauri::command]
 async fn update_app(app: AppHandle, id: String, name: String) -> Result<()> {
     jobs::run(app, "upgrade", move |_, ctx| ops::upgrade_app(&id, &name, ctx)).await
+}
+#[tauri::command]
+fn catalog_list() -> &'static [catalog::App] {
+    catalog::APPS
+}
+#[tauri::command]
+async fn catalog_installed(app: AppHandle) -> Result<Vec<String>> {
+    jobs::run(app, "installed", |_, ctx| winget::installed(ctx)).await
+}
+#[tauri::command]
+async fn catalog_install(app: AppHandle, id: String) -> Result<()> {
+    jobs::run(app, "install", move |_, ctx| ops::install_app(&id, ctx)).await
 }
 
 // ---- passwords ----
@@ -602,6 +637,7 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         reveal,
         open_page,
         tweaks_list,
+        preferences_list,
         tweaks_apply,
         tweak_revert,
         profile_get,
@@ -609,6 +645,10 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         repair_run,
         updates_list,
         update_app,
+        catalog_list,
+        catalog_installed,
+        catalog_install,
+        open_panel,
         passwords_list,
         password_secret,
         password_save,
