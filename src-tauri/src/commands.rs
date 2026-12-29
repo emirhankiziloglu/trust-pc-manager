@@ -360,7 +360,7 @@ fn reveal(path: PathBuf) -> Result<()> {
     std::process::Command::new(util::system_root().join("explorer.exe")).raw_arg(arg).spawn()?;
     Ok(())
 }
-/// Fixed list of Windows Settings pages and our own project page.
+/// Fixed list of Windows Settings pages and our own project pages.
 #[tauri::command]
 fn open_page(page: String) -> Result<()> {
     let target = match page.as_str() {
@@ -373,6 +373,7 @@ fn open_page(page: String) -> Result<()> {
         "display" => "ms-settings:display",
         "keyboard" => "ms-settings:easeofaccess-keyboard",
         "project" => "https://github.com/emirhankiziloglu/trust-pc-manager",
+        "trustdpi" => "https://github.com/emirhankiziloglu/trustdpi/releases/latest",
         _ => return Err(Error::Invalid(page)),
     };
     std::process::Command::new(util::system_root().join("explorer.exe")).arg(target).spawn()?;

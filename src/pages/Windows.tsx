@@ -1,8 +1,10 @@
 import { Box, Button, Switch, Typography } from '@mui/material';
+import OpenIcon from '@mui/icons-material/OpenInNewRounded';
 import { api } from '../api';
 import type { ControlPanel, Tweak } from '../api';
 import { useApp, useLoad, useWork } from '../app-context';
 import { AdminMark, Failed, Loading, Page, Panel, Row, Section } from '../ui';
+import dpiLogo from '../trustdpi.svg';
 import { errorText, key } from '../util';
 
 const panels: ControlPanel[] = ['network', 'sound', 'power', 'mouse', 'programs', 'system', 'time', 'printers', 'all'];
@@ -25,6 +27,13 @@ export function WindowsPage() {
   });
   return (
     <Page title={t('nav.windows')} about={t('win_set.about')} scroll>
+      <Panel sx={{ flexShrink: 0, bgcolor: 'tonal.main', borderColor: 'transparent' }}>
+        <Row
+          lead={<Box component="img" src={dpiLogo} alt="" sx={{ width: 40, height: 40, flexShrink: 0 }} />}
+          title={t('win_set.dpi')} about={t('win_set.dpi_about')}
+          control={<Button variant="contained" endIcon={<OpenIcon />} onClick={() => api.openPage('trustdpi').catch(fail)}>{t('win_set.dpi_get')}</Button>}
+        />
+      </Panel>
       {error ? <Failed error={error} retry={reload} /> : !data ? <Loading /> : [...new Set(data.map((x) => x.group))].map((g) => (
         <Section key={g} title={t(key(`win_set.${g}`))}>
           <Panel>

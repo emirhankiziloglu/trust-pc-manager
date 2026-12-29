@@ -390,6 +390,9 @@ const texts = {
 
   // Windows settings
   'win_set.about': ['Sık aranan Windows ayarları tek yerde. Kapattığın ayar eski değerine, eskisi bilinmiyorsa Windows varsayılanına döner.', 'Windows settings people look for, in one place. Switching one off brings back the old value, or the Windows default if there is none.'],
+  'win_set.dpi': ['Discord ya da bir site açılmıyor mu?', 'Discord or a website not opening?'],
+  'win_set.dpi_about': ['TRustDPI, engelli sitelere DNS ayarı değiştirmeden ulaşman için ayrı ve ücretsiz bir program.', 'TRustDPI is a separate, free program that opens blocked sites without changing your DNS settings.'],
+  'win_set.dpi_get': ['TRustDPI’yi indir', 'Get TRustDPI'],
   'win_set.explorer': ['Dosya Gezgini', 'File Explorer'],
   'win_set.taskbar': ['Görev çubuğu', 'Taskbar'],
   'win_set.input': ['Görünüm, fare ve klavye', 'Appearance, mouse and keyboard'],
