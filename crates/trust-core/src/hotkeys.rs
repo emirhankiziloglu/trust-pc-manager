@@ -36,7 +36,8 @@ impl Shortcut {
 
     /// What the keys type on one of the installed layouts. AltGr is Ctrl+Alt, so on a Turkish keyboard Ctrl+Alt+Q is "@".
     fn character(&self) -> Option<String> {
-        if self.win {
+        // Alt without Ctrl opens menus and types nothing, whatever `ToUnicodeEx` says.
+        if self.win || self.alt && !self.ctrl {
             return None;
         }
         let mut layouts = [HKL::default(); 32];
@@ -149,6 +150,7 @@ mod tests {
         assert_eq!(keys(false, false, false, 0x41).check(), Err(Error::ShortcutWeak)); // A
         assert_eq!(keys(true, true, false, 0xBA).check(), Err(Error::ShortcutWeak)); // differs per layout
         assert!(keys(true, false, true, 0x31).check().is_ok()); // Ctrl+Shift+1
+        assert!(keys(false, true, true, 0x5A).check().is_ok()); // Alt+Shift+Z
         assert!(keys(false, false, false, 0x78).check().is_ok()); // F9
         assert!(keys(false, false, false, 0x2C).check().is_ok()); // Print Screen
     }

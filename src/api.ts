@@ -110,6 +110,10 @@ export type Settings = {
   };
   tray: boolean; start_with_windows: boolean; autostart_offered: boolean; check_updates: boolean;
   screenshots: { enabled: boolean; shortcut: Shortcut; text_enabled: boolean; text_shortcut: Shortcut; folder: string | null; save_copies: boolean };
+  colors: {
+    enabled: boolean; shortcut: Shortcut; open_editor: boolean; left: ColorClick; middle: ColorClick; right: ColorClick;
+    format: string; show_name: boolean; change_cursor: boolean; editor_on_top: boolean; formats: ColorFormat[];
+  };
 };
 /** `vk` is the Windows key code, the same number as `keyCode` in the browser. */
 export type Shortcut = { ctrl: boolean; alt: boolean; shift: boolean; win: boolean; vk: number };
@@ -117,6 +121,10 @@ export type Password = { id: string; name: string; username: string; shortcut: S
 export type Area = { x: number; y: number; width: number; height: number };
 export type ShotScene = { width: number; height: number; windows: Area[]; turkish: boolean; read: boolean };
 export type ShotAction = 'copy' | 'save' | 'text';
+export type ColorClick = 'edit' | 'copy' | 'close';
+export type ColorFormat = { name: string; template: string; shown: boolean };
+/** Colours are written `#rrggbb`. */
+export type ColorScene = { history: string[]; formats: ColorFormat[]; turkish: boolean; theme: Settings['theme'] };
 export type Info = { version: string; elevated: boolean; turkish: boolean; settings: Settings; schedulable: string[] };
 export type ApiError = { code: string; detail?: string };
 export type Progress = { job: string; percent: number | null; message: string; items: number; bytes: number };
@@ -197,6 +205,16 @@ export const api = {
   shotReady: () => invoke<void>('shot_ready'),
   shotClose: () => invoke<void>('shot_close'),
   shotCopyText: (text: string) => invoke<void>('shot_copy_text', { text }),
+  colorInfo: () => invoke<{ refused: boolean; powertoys: boolean }>('colors_info'),
+  colorPick: () => invoke<void>('colors_pick'),
+  colorOpen: () => invoke<void>('colors_open'),
+  colorScene: () => invoke<ColorScene>('colors_scene'),
+  colorWrite: (color: string, templates: string[]) => invoke<string[]>('colors_write', { color, templates }),
+  colorAdd: (color: string) => invoke<string[]>('colors_add', { color }),
+  colorRemove: (colors: string[]) => invoke<string[]>('colors_remove', { colors }),
+  colorExport: (colors: string[], byFormat: boolean, path: string) => invoke<void>('colors_export', { colors, byFormat, path }),
+  colorClose: () => invoke<void>('colors_close'),
+  colorSettings: () => invoke<void>('colors_settings'),
   shotFinish: (action: ShotAction, width: number, height: number, pixels: Uint8ClampedArray) =>
     invoke<void>('shot_finish', new Uint8Array(pixels.buffer), { headers: { action, width: String(width), height: String(height) } }),
   history: () => invoke<Entry[]>('history_list'),

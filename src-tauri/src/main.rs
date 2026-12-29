@@ -2,6 +2,7 @@
 
 mod automation;
 mod booster;
+mod colors;
 mod commands;
 mod jobs;
 mod passwords;
@@ -100,6 +101,7 @@ fn main() {
         .manage(State { settings: Mutex::new(settings::load()), ..Default::default() })
         .manage(passwords::Typing::default())
         .manage(screenshot::Screens::default())
+        .manage(colors::Picking::default())
         .invoke_handler(commands::handler())
         .setup(move |app| {
             let s = {
@@ -122,11 +124,14 @@ fn main() {
             if screenshot::is_overlay(window.label()) {
                 api.prevent_close();
                 screenshot::close(window.app_handle());
+            } else if window.label() == colors::EDITOR {
+                api.prevent_close();
+                colors::close(window.app_handle());
             } else if window.state::<State>().settings.lock().unwrap().tray {
                 api.prevent_close();
                 let _ = window.hide();
             } else {
-                // The hidden screenshot windows would keep the app running.
+                // The hidden windows of the other tools would keep the app running.
                 window.app_handle().exit(0);
             }
         })

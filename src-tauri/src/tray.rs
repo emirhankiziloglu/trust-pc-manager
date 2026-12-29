@@ -27,12 +27,14 @@ pub fn sync(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     if !s.tray {
         return Ok(());
     }
-    let (open, shot, quit) = if turkish(s) { ("Aç", "Ekran görüntüsü al", "Çıkış") } else { ("Open", "Take a screenshot", "Quit") };
+    let (open, shot, color, quit) =
+        if turkish(s) { ("Aç", "Ekran görüntüsü al", "Renk seç", "Çıkış") } else { ("Open", "Take a screenshot", "Pick a colour", "Quit") };
     let menu = Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, "open", open, true, None::<&str>)?,
             &MenuItem::with_id(app, "shot", shot, true, None::<&str>)?,
+            &MenuItem::with_id(app, "color", color, true, None::<&str>)?,
             &MenuItem::with_id(app, "quit", quit, true, None::<&str>)?,
         ],
     )?;
@@ -43,6 +45,7 @@ pub fn sync(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     tray.on_menu_event(|app, e| match e.id.as_ref() {
         "open" => show(app),
         "shot" => crate::screenshot::take(app, false),
+        "color" => crate::colors::pick(app),
         "quit" => app.exit(0),
         _ => {}
     })

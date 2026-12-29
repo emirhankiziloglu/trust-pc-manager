@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_updater::UpdaterExt;
 use zeroize::Zeroizing;
 
-use crate::{State, automation, booster, jobs, passwords, screenshot, shortcuts, tray};
+use crate::{State, automation, booster, colors, jobs, passwords, screenshot, shortcuts, tray};
 
 pub fn settings_of(app: &AppHandle) -> Settings {
     app.state::<State>().settings.lock().unwrap().clone()
@@ -101,6 +101,7 @@ async fn settings_set(app: AppHandle, settings: Settings) -> Result<Settings> {
         if new.start_with_windows != old.start_with_windows {
             set_autostart(new.start_with_windows)?;
         }
+        new.colors.check()?;
         shortcuts::change(&handle, &old, &new)?;
         settings::save(&new)?;
         *handle.state::<State>().settings.lock().unwrap() = new.clone();
@@ -467,7 +468,7 @@ async fn shot_info(app: AppHandle) -> Result<ShotInfo> {
             folder: s.folder.map_or_else(trust_core::screenshot::default_folder, Ok)?,
             refused: shortcuts::refused(&app),
             rival: if plain { trust_core::screenshot::print_screen_rival() } else { None },
-            powertoys: trust_core::screenshot::powertoys_has(&on),
+            powertoys: trust_core::screenshot::powertoys_has("TextExtractor", "powertoys.powerocr.exe", &on),
         })
     })
     .await
@@ -621,6 +622,16 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         shot_close,
         shot_copy_text,
         shot_finish,
+        colors::colors_info,
+        colors::colors_pick,
+        colors::colors_open,
+        colors::colors_scene,
+        colors::colors_write,
+        colors::colors_add,
+        colors::colors_remove,
+        colors::colors_export,
+        colors::colors_close,
+        colors::colors_settings,
         history_list,
         history_undo,
         history_clear,

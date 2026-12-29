@@ -11,6 +11,7 @@ import AutoMode from '@mui/icons-material/EventRepeatRounded';
 import CleaningIcon from '@mui/icons-material/CleaningServicesRounded';
 import CloseIcon from '@mui/icons-material/CloseRounded';
 import CodeIcon from '@mui/icons-material/CodeRounded';
+import ColorsIcon from '@mui/icons-material/ColorizeRounded';
 import CopyIcon from '@mui/icons-material/FileCopyRounded';
 import GameIcon from '@mui/icons-material/SportsEsportsRounded';
 import HistoryIcon from '@mui/icons-material/HistoryRounded';
@@ -28,6 +29,7 @@ import StartupIcon from '@mui/icons-material/RocketLaunchRounded';
 import StorageIcon from '@mui/icons-material/PieChartRounded';
 import ToolboxIcon from '@mui/icons-material/HandymanRounded';
 import UpdateIcon from '@mui/icons-material/SystemUpdateAltRounded';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api } from './api';
 import type { Info, Settings } from './api';
@@ -38,6 +40,7 @@ import type { Key, T } from './i18n';
 import logo from './logo.svg';
 import { Apps } from './pages/Apps';
 import { Cleaner } from './pages/Cleaner';
+import { ColorsPage } from './pages/Colors';
 import { Developer } from './pages/Developer';
 import { Disk } from './pages/Disk';
 import { Duplicates } from './pages/Duplicates';
@@ -73,6 +76,7 @@ const pages: Record<PageId, { icon: SvgIconComponent; view: ComponentType }> = {
   repair: { icon: RepairIcon, view: Repair },
   schedule: { icon: AutoMode, view: SchedulePage },
   screenshot: { icon: ScreenshotIcon, view: ScreenshotPage },
+  colors: { icon: ColorsIcon, view: ColorsPage },
   passwords: { icon: PasswordIcon, view: Passwords },
   history: { icon: HistoryIcon, view: History },
   settings: { icon: SettingsIcon, view: SettingsPage },
@@ -86,7 +90,7 @@ const rail: [Key | null, PageId[]][] = [
   ['group.clean', ['cleaner', 'disk', 'dupes', 'dev']],
   ['group.speed', ['monitor', 'startup', 'services', 'gaming']],
   ['group.programs', ['apps', 'updates']],
-  ['group.daily', ['screenshot', 'passwords']],
+  ['group.daily', ['screenshot', 'colors', 'passwords']],
   ['group.protect', ['privacy', 'repair', 'schedule', 'history']],
 ];
 
@@ -122,6 +126,11 @@ function Shell({ info, initial }: { info: Info; initial: Settings }) {
     setPage(id);
     setVisited((v) => (v.includes(id) ? v : [...v, id]));
   }, []);
+  useEffect(() => {
+    // Another window of ours asks for a page.
+    const off = listen<PageId>('go', (e) => go(e.payload));
+    return () => void off.then((f) => f());
+  }, [go]);
   const save = useCallback<AppContext['save']>(async (change) => {
     try {
       current.current = await api.saveSettings({ ...current.current, ...change });

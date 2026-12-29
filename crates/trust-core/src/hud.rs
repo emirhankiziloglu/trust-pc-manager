@@ -22,41 +22,46 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRESULT
     unsafe { DefWindowProcW(h, m, a, b) }
 }
 
+/// A window that is only drawn, never clicked or focused. Belongs to the thread that made it.
+pub(crate) fn overlay() -> Result<HWND> {
+    unsafe {
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: GetModuleHandleW(None)?.into(),
+            lpszClassName: w!("TRustOverlay"),
+            ..Default::default()
+        };
+        // Fails the second time, when the class exists already.
+        RegisterClassW(&class);
+        let style = WS_EX_LAYERED
+            | WS_EX_TRANSPARENT
+            | WS_EX_TOPMOST
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOOLWINDOW;
+        let window = CreateWindowExW(
+            style,
+            w!("TRustOverlay"),
+            w!("TRust PC Manager"),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            Some(class.hInstance),
+            None,
+        )?;
+        Ok(window)
+    }
+}
+
 impl Hud {
     pub fn new() -> Result<Self> {
-        unsafe {
-            let class = WNDCLASSW {
-                lpfnWndProc: Some(proc),
-                hInstance: GetModuleHandleW(None)?.into(),
-                lpszClassName: w!("TRustOverlay"),
-                ..Default::default()
-            };
-            // Fails the second time, when the class exists already.
-            RegisterClassW(&class);
-            let style = WS_EX_LAYERED
-                | WS_EX_TRANSPARENT
-                | WS_EX_TOPMOST
-                | WS_EX_NOACTIVATE
-                | WS_EX_TOOLWINDOW;
-            let window = CreateWindowExW(
-                style,
-                w!("TRustOverlay"),
-                w!("TRust PC Manager"),
-                WS_POPUP,
-                0,
-                0,
-                1,
-                1,
-                None,
-                None,
-                Some(class.hInstance),
-                None,
-            )?;
-            Ok(Self {
-                window,
-                text: String::new(),
-            })
-        }
+        Ok(Self {
+            window: overlay()?,
+            text: String::new(),
+        })
     }
 
     /// Call about once a second. Empty text hides it.

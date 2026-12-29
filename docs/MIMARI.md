@@ -30,6 +30,7 @@ React + MUI (src/)  ──invoke/emit──►  src-tauri (kabuk, tepsi, güncel
 | `frames`, `sensors`, `sessions`, `advice`, `hud` | FPS sayımı (ETW, oyuna girmeden), donanım değerleri, oturumlar, karşılaştırma, öneriler, gösterge |
 | `display`, `audio`, `network` | Oyun başına ekran ve ses, bağlantı ölçümü |
 | `screenshot` | Ekranları yakalama, PNG, pano, kaydetme ve Windows'un çevrimdışı metin okuması. Seçim ekranı ayrı bir sayfa: `shot.html`, `src/shot`. Her monitöre bir pencere açılır, çizim resmin kendi pikselinde yapılır |
+| `picker`, `colors` | Renk seçici. İmlecin yanındaki kart ve büyüteç WebView değil, doğrudan çizilen pencerelerdir. Fare yalnızca seçim sürerken dinlenir, tuşlar `RegisterHotKey` ile alınır. Biçimler, formüller ve renk adları PowerToys ile aynı. Düzenleyici ayrı bir sayfa: `colors.html`, `src/colors` |
 | `passwords`, `hotkeys`, `typing` | Kısayolla şifre yazma: DPAPI ile şifreli dosya, `RegisterHotKey`, `SendInput`. Klavye kancası yok |
 | `repair`, `winget`, `schedule` | DISM/SFC/CHKDSK, güncellemeler, Görev Zamanlayıcı |
 | `journal`, `recycle` | İşlem geçmişi ve geri alma |

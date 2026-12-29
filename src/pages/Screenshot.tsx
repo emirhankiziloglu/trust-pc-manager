@@ -26,7 +26,7 @@ export function ScreenshotPage() {
           <Box sx={{ width: 230 }}>
             <ShortcutField
               small value={shots[which]} onChange={(s) => change({ [which]: s })}
-              taken={(other) => other !== id && fail({ code: 'shortcut_taken', detail: t(other === 'screenshot' ? 'nav.screenshot' : other === 'screenshot-text' ? 'shot.read_short' : 'nav.passwords') })}
+              taken={(other) => other !== id && fail({ code: 'shortcut_taken', detail: t(other === 'screenshot' ? 'nav.screenshot' : other === 'screenshot-text' ? 'shot.read_short' : other === 'colors' ? 'nav.colors' : 'nav.passwords') })}
             />
           </Box>
           <Switch checked={shots[on]} onChange={(e) => change({ [on]: e.target.checked })} slotProps={{ input: { 'aria-label': t(title) } }} />

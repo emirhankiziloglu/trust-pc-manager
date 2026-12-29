@@ -3,9 +3,11 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::Result;
+use crate::colors::{Format, default_formats};
 use crate::gaming::{Boost, GameRef, Preset, Wish};
 use crate::hotkeys::Shortcut;
 use crate::library::Manual;
+use crate::picker::Click;
 use crate::util::{data_dir, write_atomic};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +145,62 @@ impl Default for Screenshots {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Colors {
+    pub enabled: bool,
+    pub shortcut: Shortcut,
+    /// The shortcut opens the editor instead of picking at once.
+    pub open_editor: bool,
+    pub left: Click,
+    pub middle: Click,
+    pub right: Click,
+    /// Name of the format that is shown while picking and copied.
+    pub format: String,
+    pub show_name: bool,
+    pub change_cursor: bool,
+    pub editor_on_top: bool,
+    pub formats: Vec<Format>,
+}
+
+impl Default for Colors {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            // Win + Shift + C, as in PowerToys.
+            shortcut: Shortcut { ctrl: false, alt: false, shift: true, win: true, vk: 0x43 },
+            open_editor: false,
+            left: Click::Edit,
+            middle: Click::Copy,
+            right: Click::Close,
+            format: "HEX".into(),
+            show_name: false,
+            change_cursor: false,
+            editor_on_top: true,
+            formats: default_formats(),
+        }
+    }
+}
+
+impl Colors {
+    /// The chosen format; the first one when it is gone.
+    pub fn template(&self) -> &str {
+        let chosen = self.formats.iter().find(|f| f.name == self.format).or(self.formats.first());
+        chosen.map_or("%Rex%Grx%Blx", |f| &f.template)
+    }
+
+    /// Every format needs a name of its own and something to write.
+    pub fn check(&self) -> Result<()> {
+        for (i, f) in self.formats.iter().enumerate() {
+            let same = self.formats[..i].iter().any(|o| o.name.eq_ignore_ascii_case(&f.name));
+            if same || f.name.trim().is_empty() || f.name.len() > 60 || f.template.trim().is_empty() || f.template.len() > 300 {
+                return Err(crate::Error::Invalid(f.name.clone()));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     /// `system`, `tr` or `en`.
     pub language: String,
@@ -165,6 +223,7 @@ pub struct Settings {
     pub autostart_offered: bool,
     pub check_updates: bool,
     pub screenshots: Screenshots,
+    pub colors: Colors,
 }
 
 impl Default for Settings {
@@ -184,6 +243,7 @@ impl Default for Settings {
             autostart_offered: false,
             check_updates: true,
             screenshots: Screenshots::default(),
+            colors: Colors::default(),
         }
     }
 }
@@ -211,6 +271,17 @@ mod tests {
         assert_eq!(s.schedule.hour, 3);
         assert_eq!(s.schedule.frequency, Frequency::Weekly);
         assert!(s.check_updates);
+    }
+
+    #[test]
+    fn colour_formats_need_their_own_name() {
+        let mut c = Colors::default();
+        assert!(c.check().is_ok());
+        assert_eq!(c.template(), "%Rex%Grx%Blx");
+        c.format = "gone".into();
+        assert_eq!(c.template(), "%Rex%Grx%Blx");
+        c.formats[1].name = "hex".into();
+        assert!(c.check().is_err());
     }
 
     #[test]

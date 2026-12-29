@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "colors",
+  "windows": ["colors"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging", "dialog:allow-save"]
+}

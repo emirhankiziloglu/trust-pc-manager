@@ -33,7 +33,7 @@ pub struct Area {
 }
 
 impl Area {
-    fn of(r: RECT) -> Self {
+    pub(crate) fn of(r: RECT) -> Self {
         Self { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top }
     }
 
@@ -67,7 +67,7 @@ pub fn capture() -> Result<Vec<Shot>> {
     if shots.is_empty() { Err(Error::NotFound("screen".into())) } else { Ok(shots) }
 }
 
-fn pixels(a: &Area) -> Result<Vec<u8>> {
+pub(crate) fn pixels(a: &Area) -> Result<Vec<u8>> {
     let info = BITMAPINFO { bmiHeader: header(a.width, -a.height, 32), ..Default::default() };
     unsafe {
         let screen = GetDC(None);
@@ -91,7 +91,7 @@ fn pixels(a: &Area) -> Result<Vec<u8>> {
     }
 }
 
-fn header(width: i32, height: i32, bits: u16) -> BITMAPINFOHEADER {
+pub(crate) fn header(width: i32, height: i32, bits: u16) -> BITMAPINFOHEADER {
     BITMAPINFOHEADER {
         biSize: size_of::<BITMAPINFOHEADER>() as u32,
         biWidth: width,
@@ -228,11 +228,12 @@ pub fn print_screen_rival() -> Option<&'static str> {
     ["Lightshot", "ShareX", "Greenshot", "PicPick", "Flameshot"].into_iter().find(|n| running.contains(&format!("{}.exe", n.to_lowercase())))
 }
 
-/// PowerToys' Text Extractor watches the keyboard, so Windows accepts its keys for us too.
-pub fn powertoys_has(keys: &[Shortcut]) -> bool {
-    let file = std::env::var_os("LOCALAPPDATA").map(|d| Path::new(&d).join(r"Microsoft\PowerToys\TextExtractor\settings.json"));
+/// PowerToys watches the keyboard, so Windows accepts its keys for us too. `tool` is the folder of its settings,
+/// `process` what runs while it is on.
+pub fn powertoys_has(tool: &str, process: &str, keys: &[Shortcut]) -> bool {
+    let file = std::env::var_os("LOCALAPPDATA").map(|d| Path::new(&d).join(r"Microsoft\PowerToys").join(tool).join("settings.json"));
     let theirs = file.and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| powertoys_keys(&t));
-    theirs.is_some_and(|k| keys.contains(&k)) && crate::cleaner::running_processes().iter().any(|p| p == "powertoys.powerocr.exe")
+    theirs.is_some_and(|k| keys.contains(&k)) && crate::cleaner::running_processes().iter().any(|p| p == process)
 }
 
 fn powertoys_keys(settings: &str) -> Option<Shortcut> {
